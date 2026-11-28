@@ -22,6 +22,7 @@ test("new heads stale a centred reel even when its parts and zooms have not chan
     await mkdir(`${dir}/gaze`)
     const base = {
       made: "2026-11-24T00:00:00.000Z",
+      noise: "strong",
       files: [{ app: "Instagram", video: "file-instagram.mp4" }, { app: "YouTube Shorts", video: "file-youtube.mp4" }, { app: "TikTok", video: "file-tiktok.mp4" }],
       parts: [{ video: "a.mov", start: 0, frames: 30 }, { video: "b.mov", start: 0, frames: 30 }]
     }
