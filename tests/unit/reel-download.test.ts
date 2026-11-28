@@ -26,7 +26,9 @@ const read = async (file: { seconds: number; buildChecks?: unknown; loudnessPart
     await mkdir(`${dir}/reel`)
     const { seconds, ...checks } = file
     await writeFile(`${dir}/reel/reel.json`, JSON.stringify({
-      ...checks, made, video: "file.mp4", parts: [{ video: "take.mov", start: 0, frames: seconds * 30 }]
+      ...checks, made,
+      files: [{ app: "Instagram", video: "file.mp4", seconds }],
+      parts: [{ video: "take.mov", start: 0, frames: seconds * 30 }]
     }))
     const published = `${dir}/reel/file.mp4`
     await writeFile(published, "published")
@@ -45,7 +47,7 @@ const read = async (file: { seconds: number; buildChecks?: unknown; loudnessPart
 test("a checked 2:50 file stays downloadable after the current cut grows to 3:10", async () => {
   const { view, download } = await read({ seconds: 170, buildChecks: storedBefore(170), levelling }, 190)
   expect(view.file?.fresh).toBe(false)
-  expect(view.file?.checks?.length.seconds).toBe(170)
+  expect(view.file?.checks?.length.files[0].seconds).toBe(170)
   expect(view.checks.length.seconds).toBe(190)
   expect(download.state).toBe("ready")
 })
@@ -70,7 +72,7 @@ test("a checked file stored before per-app loudness keeps its download open, not
   const loud = { ...levelling, after: { lufs: -8, lra: 2, truePeak: -2 }, series: { before: [], after: [-14, -14, -8, -8] } }
   const { view, download } = await read({ seconds: 2, buildChecks: storedBefore(2), levelling: loud, loudnessPart: "original" }, 2)
   expect(view.file?.checks?.loudness).toEqual({ id: "loudness", apps: ["Instagram"] })
-  expect(view.file?.checks?.length).toEqual({ id: "length", seconds: 2, apps: ["Instagram"] })
+  expect(view.file?.checks?.length).toEqual({ id: "length", files: [{ app: "Instagram", seconds: 2 }] })
   expect(download.state).toBe("ready")
 })
 

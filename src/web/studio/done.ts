@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 import { stepPath } from "../../shared/page.ts"
 import type { ReelView } from "../../shared/reel.ts"
-import { buildFailures } from "../../shared/reel-checks.ts"
+import { buildFailures, type ReelCheck } from "../../shared/reel-checks.ts"
 import * as Api from "../api.ts"
 import { h } from "../dom.ts"
 import { checkListView, checkRows } from "./done-checks.ts"
@@ -44,6 +44,13 @@ const buildProgress = (): { readonly node: HTMLElement; readonly cancel: HTMLBut
 
 const buildLabel = (phase: Phase): ReadonlyArray<Node | string> => phase.kind === "built" ? [icon("retry"), "Собрать заново"] : ["Собрать ролик"]
 
+const rebuildChecks = (phase: Phase, failures: ReadonlyArray<ReelCheck>): ReadonlyArray<ReelCheck> => {
+  if (phase.kind === "building" || phase.kind === "empty") return []
+  const refused = phase.failed?.length
+  if (refused !== undefined) return [refused]
+  return phase.kind === "built" ? failures : []
+}
+
 export const doneStep = (projectId: string): DoneStep => {
   const state = { timer: 0, busy: false, blocked: false, asked: 0, shown: 0 }
   const title = h("h1", { tabindex: "-1" }, "Ролики")
@@ -72,8 +79,8 @@ export const doneStep = (projectId: string): DoneStep => {
     const built = phase.kind === "built" ? phase.file : undefined
     const failures = buildFailures(view.checks)
     checks.node.hidden = phase.kind === "empty" || phase.kind === "building" || (built !== undefined && built.checks === undefined)
-    checks.paint(built?.checks ?? view.checks)
-    rebuildFailures.paint(built === undefined ? [] : failures)
+    checks.paint(built?.checks ?? view.checks, built?.levelling?.after.lufs)
+    rebuildFailures.paint(rebuildChecks(phase, failures))
     actions.hidden = phase.kind === "building" || phase.kind === "empty"
     state.blocked = failures.length > 0
     build.disabled = state.blocked

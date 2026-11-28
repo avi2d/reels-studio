@@ -2,13 +2,14 @@ import { Schema } from "effect"
 import { App } from "./brief.ts"
 import { Face, NoFace } from "./face.ts"
 import { FaceCover } from "./face-cover.ts"
-import { ReelChecks } from "./reel-checks.ts"
+import { PublishedChecks, ReelChecks } from "./reel-checks.ts"
 
 export const APP_FILE_NAME = { Instagram: "instagram", "YouTube Shorts": "youtube", TikTok: "tiktok" } as const satisfies Record<App, string>
 
 export const ReelJob = Schema.Union([
   Schema.Struct({ state: Schema.Literals(["idle", "waiting"]) }),
-  Schema.Struct({ state: Schema.Literal("failed"), noFace: Schema.optionalKey(NoFace) }),
+  Schema.Struct({ state: Schema.Literal("failed"), length: PublishedChecks.fields.length, noFace: Schema.optionalKey(Schema.Never) }),
+  Schema.Struct({ state: Schema.Literal("failed"), noFace: Schema.optionalKey(NoFace), length: Schema.optionalKey(Schema.Never) }),
   Schema.Struct({ state: Schema.Literal("running"), done: Schema.Finite })
 ])
 export type ReelJob = typeof ReelJob.Type
@@ -149,7 +150,7 @@ export const ReelView = Schema.Struct({
     face: Face,
     colour: Schema.optionalKey(ColourView),
     levelling: Schema.optionalKey(Levelling),
-    checks: Schema.optionalKey(ReelChecks),
+    checks: Schema.optionalKey(PublishedChecks),
     sheets: Schema.Array(Sheet)
   }))
 })

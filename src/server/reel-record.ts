@@ -6,7 +6,8 @@ import { Noise } from "../shared/noise.ts"
 import { visualKey, type Shown } from "../shared/inserts.ts"
 import { Covered, type FaceCover } from "../shared/face-cover.ts"
 import { APP_FILE_NAME, Levelling, Sheet, VideoColour, type PictureSide } from "../shared/reel.ts"
-import { opensDownload, PlacesCheck, ReelChecks, TextsCheck } from "../shared/reel-checks.ts"
+import { BuildEvidence, DurationSeconds, opensDownload, type PublishedChecks } from "../shared/reel-checks.ts"
+import { retainedDuration } from "./reel-duration.ts"
 import { frameName } from "./reel-sheet.ts"
 import { Frame, Push } from "../shared/timeline.ts"
 
@@ -21,8 +22,11 @@ export const PartRecord = Schema.Struct({ video: Schema.String, start: Schema.Fi
 export const CropWindow = Schema.Struct({ video: Schema.String, left: Schema.NullOr(Schema.Finite) })
 export type CropWindow = typeof CropWindow.Type
 
-const AppFile = Schema.Struct({ app: App, video: Schema.String })
-type AppFile = typeof AppFile.Type
+const AppFile = Schema.Struct({
+  app: App,
+  video: Schema.String,
+  seconds: Schema.optionalKey(DurationSeconds).pipe(Schema.catchDecoding(() => Effect.succeedNone))
+})
 
 const recordFields = {
   made: Schema.String,
@@ -34,31 +38,22 @@ const recordFields = {
   face: Face.pipe(Schema.withDecodingDefaultKey(Effect.succeed("off" as const))),
   noise: Noise.pipe(Schema.withDecodingDefaultKey(Effect.succeed("off" as const))),
   levelling: Schema.optionalKey(Levelling),
-  buildChecks: Schema.optionalKey(ReelChecks),
+  buildChecks: Schema.optionalKey(BuildEvidence).pipe(Schema.catchDecoding(() => Effect.succeedNone)),
   sheets: Schema.Array(Sheet)
 }
 export const Record = Schema.Struct({ ...recordFields, files: Schema.NonEmptyArray(AppFile) })
 export type Record = typeof Record.Type
 export const encodeRecord = Schema.encodeEffect(Schema.fromJsonString(Record))
 
-const ChecksWithoutLengthApps = Schema.Struct({ texts: TextsCheck, places: PlacesCheck, length: Schema.Struct({ id: Schema.Literal("length"), seconds: Schema.Finite }) })
 const SheetWithoutFaceState = Schema.Struct({ app: App, frames: Schema.Array(Schema.Finite), covered: Schema.optionalKey(Schema.Array(Covered)) })
 const storedFields = {
   ...recordFields,
-  buildChecks: Schema.optionalKey(Schema.Union([ReelChecks, ChecksWithoutLengthApps])).pipe(Schema.catchDecoding(() => Effect.succeedNone)),
   sheets: Schema.Array(Schema.Union([Sheet, SheetWithoutFaceState])).pipe(Schema.withDecodingDefaultKey(Effect.succeed([])))
 }
 const StoredRecord = Schema.Struct({ ...storedFields, files: Schema.NonEmptyArray(AppFile) })
 const OneFileRecord = Schema.Struct({ ...storedFields, video: Schema.String })
 const decodeStored = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Union([StoredRecord, OneFileRecord])))
 type Stored = typeof StoredRecord.Type
-
-// The checks ran for the apps the reel was built for, so those apps are the ones its length and loudness rows name.
-const checksOf = (checks: NonNullable<Stored["buildChecks"]>, files: Record["files"]): ReelChecks => {
-  if ("loudness" in checks) return checks
-  const apps = Arr.map(files, (file) => file.app)
-  return { ...checks, length: { ...checks.length, apps }, loudness: { id: "loudness", apps } }
-}
 
 // A sheet without a face state could not tell a reel with no face from one whose face the buttons leave clear.
 const faceOf = (sheet: Stored["sheets"][number]): FaceCover => {
@@ -68,9 +63,8 @@ const faceOf = (sheet: Stored["sheets"][number]): FaceCover => {
 }
 
 const recordFrom = (stored: Omit<Stored, "files">, files: Record["files"]): Record => {
-  const { buildChecks, sheets, ...rest } = stored
-  const upgraded = { ...rest, files, sheets: sheets.map((sheet) => ({ app: sheet.app, frames: sheet.frames, face: faceOf(sheet) })) }
-  return buildChecks === undefined ? upgraded : { ...upgraded, buildChecks: checksOf(buildChecks, files) }
+  const { sheets, ...rest } = stored
+  return { ...rest, files, sheets: sheets.map((sheet) => ({ app: sheet.app, frames: sheet.frames, face: faceOf(sheet) })) }
 }
 
 // A reel built before one file per app holds its one file, fitted to Instagram.
@@ -124,7 +118,7 @@ export const publishedReel = Effect.fnUntraced(function*(dir: string) {
   const fs = yield* FileSystem.FileSystem
   const record = yield* recordOf(dir)
   if (record === undefined) return undefined
-  const targets = Arr.map(record.files, (file) => ({ app: file.app, target: reelPlaces(dir).video(file.video) }))
+  const targets = Arr.map(record.files, (file) => ({ app: file.app, seconds: file.seconds, target: reelPlaces(dir).video(file.video) }))
   for (const { target } of targets) if (!(yield* fs.exists(target))) return undefined
   return { targets, record } as const
 })
@@ -152,12 +146,25 @@ export const reelVideoAt = Effect.fnUntraced(function*(dir: string, made: string
   return file === undefined ? undefined : yield* builtFileAt(dir, file.video)
 })
 
+export const publishedChecks = Effect.fnUntraced(function*(reel: NonNullable<Effect.Success<ReturnType<typeof publishedReel>>>) {
+  const evidence = reel.record.buildChecks
+  const apps = Arr.map(reel.targets, ({ app }) => app)
+  if (evidence === undefined || evidence.texts.apps.length !== apps.length ||
+      !apps.every((app) => evidence.texts.apps.includes(app))) return undefined
+  const lengths = yield* Effect.forEach(reel.targets, ({ app, seconds, target }) =>
+    Effect.map(seconds === undefined ? retainedDuration(target) : Effect.succeed(seconds), (duration) =>
+      duration === undefined ? [] : [{ app, seconds: duration }]))
+  const files = lengths.flat()
+  if (!Arr.isArrayNonEmpty(files) || files.length !== apps.length) return undefined
+  return { ...evidence, length: { id: "length", files }, loudness: { id: "loudness", apps } } satisfies PublishedChecks
+})
+
 export const reelDownloadAt = Effect.fnUntraced(function*(dir: string, made: string, app: App | undefined) {
   const reel = yield* publishedReel(dir)
   if (reel === undefined || reel.record.made !== made) return { state: "missing" } as const
   const file = app === undefined ? reel.targets[0] : reel.targets.find((one) => one.app === app)
   if (file === undefined) return { state: "missing" } as const
-  return opensDownload(reel.record.buildChecks) ? { state: "ready", target: file.target } as const : { state: "closed" } as const
+  return opensDownload(yield* publishedChecks(reel)) ? { state: "ready", target: file.target } as const : { state: "closed" } as const
 })
 
 export interface SheetFrame {

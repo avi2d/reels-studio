@@ -2,17 +2,17 @@ import { expect, test } from "bun:test"
 import { coveredSpans, faceCoverOf, isCovered, sheetTimes } from "../../src/shared/face-cover.ts"
 import type { App } from "../../src/shared/brief.ts"
 import { blocksBuild, checkSentence, checkTitle, markOf, opensDownload, type ReelChecks } from "../../src/shared/reel-checks.ts"
-import { PASSING } from "./reel-check-fixtures.ts"
+import { PASSING, publishedAt } from "./reel-check-fixtures.ts"
 
 const lengthFor = (seconds: number, ...apps: [App, ...Array<App>]): ReelChecks => ({ ...PASSING, length: { id: "length", seconds, apps } })
 
 for (const [app, limit] of [["Instagram", 1200], ["TikTok", 3600], ["YouTube Shorts", 180]] as const) {
   test(`${app} takes a file of exactly its limit and blocks one a second longer, not a single limit for every app`, () => {
     expect(markOf(lengthFor(limit, app).length)).toBe("pass")
-    expect(opensDownload(lengthFor(limit, app))).toBe(true)
+    expect(opensDownload(publishedAt(limit, app))).toBe(true)
     expect(markOf(lengthFor(limit + 1, app).length)).toBe("fail")
     expect(blocksBuild(lengthFor(limit + 1, app))).toBe(true)
-    expect(opensDownload(lengthFor(limit + 1, app))).toBe(false)
+    expect(opensDownload(publishedAt(limit + 1, app))).toBe(false)
   })
 }
 
@@ -26,17 +26,13 @@ test("a 3:10 reel for Instagram and YouTube Shorts names Shorts as the app it is
   const checks = lengthFor(190, "Instagram", "YouTube Shorts")
   expect(blocksBuild(checks)).toBe(true)
   expect(checkSentence(checks.length)).toBe(
-    "Ролик идёт 3:10. Instagram не рекомендует новым зрителям ролики длиннее 3:00. YouTube Shorts берёт ролики до 3:00, а более длинный ролик YouTube выложит обычным видео. Уберите из монтажа 0:10."
+    "Ролик идёт 3:10. Ролик длиннее 3:00 не подходит для YouTube Shorts. Уберите из монтажа 0:10."
   )
 })
 
-test("Instagram's three minute recommendation is a note on a reel up to 20:00, not a failed check", () => {
-  const checks = lengthFor(181, "Instagram")
-  expect(markOf(checks.length)).toBe("pass")
-  expect(opensDownload(checks)).toBe(true)
-  expect(checkSentence(checks.length)).toBe("Ролик идёт 3:01. Instagram не рекомендует новым зрителям ролики длиннее 3:00.")
-  expect(checkSentence(lengthFor(180, "Instagram").length)).toBe("Ролик идёт 3:00.")
-  expect(checkSentence(lengthFor(181, "TikTok").length)).toBe("Ролик идёт 3:01.")
+test("a single frame past 3:00 does not round up or show an audience warning for Instagram", () => {
+  expect(checkSentence(lengthFor(180 + 1 / 30, "Instagram").length)).toBe("Ролик идёт 3:00.")
+  expect(opensDownload(publishedAt(180 + 1 / 30, "Instagram"))).toBe(true)
 })
 
 test("the cut to remove rounds up, so removing it leaves the reel within the limit, not a second over", () => {
@@ -47,7 +43,7 @@ test("loudness names the chosen apps and neither blocks the build nor closes the
   const checks = { ...PASSING, loudness: { id: "loudness", apps: ["TikTok", "YouTube Shorts"] } } satisfies ReelChecks
   expect(markOf(checks.loudness)).toBe("note")
   expect(blocksBuild(checks)).toBe(false)
-  expect(opensDownload(checks)).toBe(true)
+  expect(opensDownload(publishedAt(7, "TikTok", "YouTube Shorts"))).toBe(true)
   expect(checkTitle(checks.loudness)).toBe("Громкость")
   expect(checkSentence(checks.loudness)).toBe(
     "Студия выравнивает громкость при сборке, но не нашла у TikTok и YouTube Shorts опубликованных требований к громкости загружаемого ролика. Поэтому громкость не закрывает скачивание."

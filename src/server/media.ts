@@ -18,6 +18,7 @@ import { DOWNLOAD_CLOSED } from "../shared/reel-checks.ts"
 import { readNoise } from "./looks.ts"
 import { noiseHandlers, queueWaiting, trialHandlers, type NoiseHandlers, type TrialHandlers } from "./media-looks.ts"
 import { runCleaning } from "./noise.ts"
+import { ExportTooLong } from "./reel-duration.ts"
 import { noFaceOf, runTrial } from "./retouch.ts"
 import { checkSound, readSoundCheck, soundKeyOf } from "./sound-check.ts"
 import { readCut, readTimeline, type Cut } from "./timeline-files.ts"
@@ -129,10 +130,14 @@ const nextReel = Effect.fnUntraced(function*(reels: Reels, closed: ReadonlySet<s
 const startReel = (reels: Reels, dir: string): Effect.Effect<boolean> =>
   Ref.modify(reels, (map) => map.get(dir)?.state === "waiting" ? [true, new Map([...map, [dir, { state: "running", done: 0 }]])] : [false, map])
 
-const failedJob = (cause: Cause.Cause<unknown>): ReelJob => Option.match(noFaceOf(cause), {
-  onNone: () => ({ state: "failed" }),
-  onSome: (noFace) => ({ state: "failed", noFace })
-})
+const failedJob = (cause: Cause.Cause<unknown>): ReelJob => {
+  const failure = Option.getOrUndefined(Cause.findErrorOption(cause))
+  if (failure instanceof ExportTooLong) return { state: "failed", length: failure.length }
+  return Option.match(noFaceOf(cause), {
+    onNone: () => ({ state: "failed" }),
+    onSome: (noFace) => ({ state: "failed", noFace })
+  })
+}
 
 type Progress = (share: number) => Effect.Effect<void>
 type Build<E, R> = (dir: string, onDone: Progress) => Effect.Effect<void, E, R>
