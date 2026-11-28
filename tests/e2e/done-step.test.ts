@@ -142,7 +142,7 @@ test("a failed face check, a reel with no face, and an old sheet are not shown a
   await sheet.getByText("Студия не знает, есть ли в этом ролике лицо и закрывают ли его кнопки YouTube Shorts. Чтобы проверить, соберите ролик заново.", { exact: true }).waitFor()
   expect(await sheet.getByRole("img", { name: "Кадр на 0:05", exact: true }).count()).toBe(1)
   expect(await sheet.getByText(/нигде не закрывают лицо/).count()).toBe(0)
-  expect(await page.getByRole("link", { name: "Скачать", exact: true }).count()).toBe(1)
+  expect(await page.getByRole("link", { name: "Скачать для YouTube Shorts", exact: true }).count()).toBe(1)
 }))
 
 test("an offline idle poll does not leave an alert after the built reel reconnects", () => withPage(async (page) => {

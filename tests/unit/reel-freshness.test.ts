@@ -59,6 +59,7 @@ test("a one-file record from before the three apps stays playable as Instagram's
     const view = await Effect.runPromise(readReel(dir, cut, APPS, { state: "idle" }, PASSING).pipe(Effect.provide(BunServices.layer)))
     expect(view.file?.apps).toEqual([{ app: "Instagram", size: "published".length }])
     expect(view.file?.fresh).toBe(false)
+    await writeFile(`${dir}/looks.json`, JSON.stringify({ noise: "off" }))
     const chosen = await Effect.runPromise(readReel(dir, cut, ["Instagram"], { state: "idle" }, PASSING).pipe(Effect.provide(BunServices.layer)))
     expect(chosen.file?.fresh).toBe(true)
   } finally {
