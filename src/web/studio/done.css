@@ -33,7 +33,7 @@
 .done-check__mark .ic svg { width: 14px; height: 14px; }
 .done-check__mark--pass { background: var(--green); border-color: var(--green); }
 .done-check__mark--fail { background: var(--red); border-color: var(--red); }
-.done-check__mark--after-build { border-style: dashed; }
+.done-check__mark--note { border-style: dashed; }
 .done-check__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .done-check__title { font-weight: 600; }
 .done-check--fail .done-check__text .hint { color: var(--red); }

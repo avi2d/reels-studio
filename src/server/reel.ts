@@ -4,7 +4,7 @@ import { Face } from "../shared/face.ts"
 import { faceLeft } from "../shared/framing.ts"
 import { APP_FILE_NAME, VideoColour, type AppSize, type ColourView, type ReelView } from "../shared/reel.ts"
 import {
-  lastFrameOf, onFrames, partArgs, partsOf, pictureArgs, progressSeconds, sameParts, secondsOf, type Part
+  lastFrameOf, partArgs, partsOf, pictureArgs, progressSeconds, sameParts, secondsOf, type Part
 } from "./media-commands.ts"
 import type { InsertLayer } from "./insert-commands.ts"
 import { insertLayerOf } from "./insert-layers.ts"
@@ -14,14 +14,13 @@ import { finishArgs } from "./finish-commands.ts"
 import { isHdrVideo, places, readGaze, tool } from "./media-jobs.ts"
 import { readFace, retouchVideo } from "./face.ts"
 import { Settings } from "./settings.ts"
-import type { BuildChecks } from "../shared/reel-checks.ts"
-import { loudnessPartOf } from "./reel-checks.ts"
+import type { ReelChecks } from "../shared/reel-checks.ts"
 import { layFrames, moveFrames } from "./reel-sheet.ts"
 import { concatParts, levelSound, partFileOf, renderedOf, SOUND_STEPS } from "./reel-sound.ts"
 import { colourJoins, coloursOf, gainOf, measureSkin } from "./skin.ts"
 import type { Cut } from "./timeline-files.ts"
 import {
-  beforeOf, captionsKey, CropWindow, encodeRecord, fileChecks, frameOf, pictureName, pictureOf, publishedReel, recorded, recordOf, reelPlaces, sameInserts, videoOf, workVideoOf,
+  beforeOf, captionsKey, CropWindow, encodeRecord, frameOf, pictureName, pictureOf, publishedReel, recorded, recordOf, reelPlaces, sameInserts, videoOf, workVideoOf,
   type Colour, type Record
 } from "./reel-record.ts"
 
@@ -189,7 +188,7 @@ const freshWork = Effect.fnUntraced(function*(dir: string) {
   yield* sweepReel(dir)
 })
 
-const encodeReel = Effect.fnUntraced(function*(dir: string, cut: Cut, apps: Arr.NonEmptyReadonlyArray<App>, buildChecks: BuildChecks, onAll: (share: number) => Effect.Effect<void>) {
+const encodeReel = Effect.fnUntraced(function*(dir: string, cut: Cut, apps: Arr.NonEmptyReadonlyArray<App>, buildChecks: ReelChecks, onAll: (share: number) => Effect.Effect<void>) {
   const onDone = (share: number): Effect.Effect<void> => onAll(share * (1 - SHEET_SHARE))
   const place = reelPlaces(dir)
   const parts = partsOf(cut.clips)
@@ -216,7 +215,6 @@ const encodeReel = Effect.fnUntraced(function*(dir: string, cut: Cut, apps: Arr.
   const sheets = yield* Effect.forEach(chain.apps, (step, index) =>
     layFrames(place.work, step.app, step.to, total, (share) => onAll(1 - SHEET_SHARE + sheetShare * (index + share))))
   const made = DateTime.formatIso(yield* DateTime.now)
-  const loudnessPart = loudnessPartOf(levelling, total, onFrames(cut.clips))
   const record = {
     made,
     files: Arr.map(apps, (app) => ({ app, video: videoOf(made, app) })),
@@ -228,7 +226,6 @@ const encodeReel = Effect.fnUntraced(function*(dir: string, cut: Cut, apps: Arr.
     colour: { videos: colours, joins },
     levelling,
     buildChecks,
-    ...(loudnessPart === undefined ? {} : { loudnessPart }),
     sheets
   }
   yield* publishPictures(dir, made, joins)
@@ -236,7 +233,7 @@ const encodeReel = Effect.fnUntraced(function*(dir: string, cut: Cut, apps: Arr.
   yield* publish(dir, record)
 })
 
-export const buildReel = Effect.fn("Reel.build")(function*(dir: string, cut: Cut, apps: Arr.NonEmptyReadonlyArray<App>, buildChecks: BuildChecks, onDone: (share: number) => Effect.Effect<void>) {
+export const buildReel = Effect.fn("Reel.build")(function*(dir: string, cut: Cut, apps: Arr.NonEmptyReadonlyArray<App>, buildChecks: ReelChecks, onDone: (share: number) => Effect.Effect<void>) {
   const fs = yield* FileSystem.FileSystem
   const cleanup = Effect.andThen(
     fs.remove(reelPlaces(dir).work, { recursive: true, force: true }).pipe(
@@ -255,7 +252,7 @@ const colourView = (colour: Colour): ColourView => ({
   unmeasured: colour.videos.filter((video) => video.state === "unmeasured").length
 })
 
-export const readReel = Effect.fnUntraced(function*(dir: string, cut: Cut, apps: ReadonlyArray<App>, job: ReelView["job"], checks: BuildChecks) {
+export const readReel = Effect.fnUntraced(function*(dir: string, cut: Cut, apps: ReadonlyArray<App>, job: ReelView["job"], checks: ReelChecks) {
   const fs = yield* FileSystem.FileSystem
   const parts = partsOf(cut.clips)
   const seconds = secondsOf(parts)
@@ -264,7 +261,6 @@ export const readReel = Effect.fnUntraced(function*(dir: string, cut: Cut, apps:
   if (published === undefined) return { job, cut: seconds, face, checks } satisfies ReelView
   const sizes = yield* Effect.forEach(published.targets, ({ app, target }) => Effect.map(fs.stat(target), (info) => ({ app, size: Number(info.size) }) satisfies AppSize))
   const { record } = published
-  const checked = fileChecks(record)
   const crops = yield* readCrops(dir, parts)
   const sameApps = apps.length === record.files.length && apps.every((app, index) => record.files[index]?.app === app)
   const file = {
@@ -275,7 +271,7 @@ export const readReel = Effect.fnUntraced(function*(dir: string, cut: Cut, apps:
     face: record.face,
     ...(record.colour === undefined ? {} : { colour: colourView(record.colour) }),
     ...(record.levelling === undefined ? {} : { levelling: record.levelling }),
-    ...(checked === undefined ? {} : { checks: checked }),
+    ...(record.buildChecks === undefined ? {} : { checks: record.buildChecks }),
     sheets: record.sheets
   }
   return { job, cut: seconds, face, checks, file } satisfies ReelView

@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 import { stepPath } from "../../shared/page.ts"
 import type { ReelView } from "../../shared/reel.ts"
-import { buildFailures, UNBUILT_LOUDNESS } from "../../shared/reel-checks.ts"
+import { buildFailures } from "../../shared/reel-checks.ts"
 import * as Api from "../api.ts"
 import { h } from "../dom.ts"
 import { checkListView, checkRows } from "./done-checks.ts"
@@ -72,7 +72,7 @@ export const doneStep = (projectId: string): DoneStep => {
     const built = phase.kind === "built" ? phase.file : undefined
     const failures = buildFailures(view.checks)
     checks.node.hidden = phase.kind === "empty" || phase.kind === "building" || (built !== undefined && built.checks === undefined)
-    checks.paint(built?.checks ?? { ...view.checks, loudness: UNBUILT_LOUDNESS })
+    checks.paint(built?.checks ?? view.checks)
     rebuildFailures.paint(built === undefined ? [] : failures)
     actions.hidden = phase.kind === "building" || phase.kind === "empty"
     state.blocked = failures.length > 0

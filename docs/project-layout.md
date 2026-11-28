@@ -35,8 +35,8 @@ The studio keeps its code, skills and per-video folders in these places.
 | `src/server/rules.ts` | Reads and writes the rules of a reel, the pinned rules and the last chat change, and undoes it |
 | `src/shared/reel.ts` | The state of a reel build and of the built files, one per chosen app, used by the server and the page |
 | `src/shared/posts.ts` | The format of `posts.json`, the caption and hashtags a person writes for each app, used by the server and the page |
-| `src/shared/reel-checks.ts` | The four checks before the download, whether each passes, which of them stops a build, the longest reel and the plain sentence and the montage part of each, used by the server and the page |
-| `src/shared/face-cover.ts` | The stretches where an app's buttons cover the face and the times of the frames of the sheet |
+| `src/shared/reel-checks.ts` | The four checks before the download, whether each passes, which of them stops a build, the longest file each app takes and the plain sentence and the montage part of each, used by the server and the page |
+| `src/shared/face-cover.ts` | Whether the face was measured and found in an app's file, the stretches where that app's buttons cover it, and the times of the frames of the sheet |
 | `src/shared/montage-cut.ts` | The cut the «Монтаж» step shows and its open questions, used by the server and the page |
 | `src/shared/text-names.ts` | The place name of each on-screen text, used by the server and the page |
 | `src/server/reel-checks.ts` | Reads the four checks of a reel, and keeps the result of the text check |

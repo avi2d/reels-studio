@@ -148,9 +148,11 @@ For each joined pair of videos, the build saves two pictures of their first join
 The «Внешность» stage shows them side by side under the skin and eye trial.
 
 The stage plays the built file and offers «Скачать».
-On «Ролики», the download requires four passing checks for the built file.
-The build records whether the texts fit the margins of each chosen app, no question remains in «Монтаж», and the cut runs no longer than 3:00.
-The studio checks loudness on the built file and finds the part in the cut it built.
+On «Ролики», the download requires the text, question and length checks recorded for the built file to pass.
+The build records whether the texts fit the margins of each chosen app, no question remains in «Монтаж», and the cut runs no longer than each chosen app takes for an uploaded file: 20:00 for Instagram, 60:00 for TikTok and 3:00 for YouTube Shorts, each limit included.
+The length check names each chosen app the cut is too long for, and for a cut over 3:00 notes that Instagram does not recommend it to new viewers, which does not fail the check.
+The loudness row names the chosen apps and says that none of them publishes a loudness requirement for an uploaded file, so loudness never blocks the build or the download.
+The levelled sound is cut to the length of the picture, so a file of exactly an app's limit does not run past it.
 A file without recorded build checks stays playable but cannot be downloaded until rebuilt, and «Ролики» says «Для скачивания соберите ролик заново.» next to it.
 Edits after a build affect «Собрать заново», not the download of the previous file.
 Each failed check names the fix, and «Исправить» opens «Монтаж» at the part when the check has one.
@@ -160,6 +162,8 @@ The chosen apps are read once when the build starts, so the recorded checks and 
 After a build, each app's tab shows up to nine frames of that app's file under that app's player mask.
 The middles of up to nine stretches where that app's buttons cover the face come first, and up to six evenly spaced frames fill the rest.
 It warns with the times when that app's buttons cover the face, measured on that app's built 1080 by 1920 file.
+The sheet tells apart a face measurement that failed, a measured file with no face, a face the buttons leave clear and a face they cover, and none of them blocks the download.
+A sheet stored before the studio told these apart reads as a failed check when it holds no measurement, and as unknown when it held an empty one, since an empty one came from either no face or a clear face.
 A sheet from a build that did not record its app is not shown.
 The stage names the measured loudness of the built file with a plain verdict word.
 It says when the peaks stay clean.
@@ -434,7 +438,7 @@ Each video folder holds these next to `plan.json`:
 | `reel/reel-<stamp>-join-<n>-before.jpg`, `reel/reel-<stamp>-join-<n>-after.jpg` | The join of a pair of videos before and after the colour gain |
 | `reel/reel-<stamp>-frame-<app>-<n>.jpg` | A frame of the app's built file for the sheet under the mask of that app's player |
 | `reel/before-<stamp>.mp4` | The joined reel before levelling, named by its build time |
-| `reel/reel.json` | The build time, the video file it published for each app, the parts with their pushes, the crop window of each video, the inserts, a hash of the subtitles, key thoughts, subtitle look, title place and name plate as the person answered them, the face setting, the skin colour and gain of each video, `sheets` with, for each app, the times of its sheet frames and the stretches where its buttons cover the face, `buildChecks` with the text, question and length checks at build time that decide the download, `loudnessPart` with the part named for a loudness jump in the built cut, and the measured loudness it holds, so the stage can tell whether the cut changed since |
+| `reel/reel.json` | The build time, the video file it published for each app, the parts with their pushes, the crop window of each video, the inserts, a hash of the subtitles, key thoughts, subtitle look, title place and name plate as the person answered them, the face setting, the skin colour and gain of each video, `sheets` with, for each app, the times of its sheet frames and its face result: failed, no face, unknown from an older build, or seen with the stretches where its buttons cover the face, `buildChecks` with the text, question, length and loudness checks at build time for the chosen apps that decide the download, and the measured loudness it holds, so the stage can tell whether the cut changed since |
 | `reel/sound.json` | The parts of the last checked cut with the heard clip inserts, its measured loudness before and after levelling, and the gain of each part over its source time, which the montage plays |
 | `reel/sound-work/` | The sound of each clip and the levelled sound while a check runs, removed when it ends |
 | `posts.json` | The caption and hashtags the person wrote for each app on «Ролики», so choosing an app again brings its text back |

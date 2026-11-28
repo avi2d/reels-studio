@@ -22,6 +22,12 @@ const faceBox = (head: Head): Rect => {
 export const Covered = Schema.Struct({ from: Schema.Finite, to: Schema.Finite })
 export type Covered = typeof Covered.Type
 
+export const FaceCover = Schema.Union([
+  Schema.Struct({ state: Schema.Literals(["failed", "no-face", "clear-or-no-face"]) }),
+  Schema.Struct({ state: Schema.Literal("seen"), covered: Schema.Array(Covered) })
+])
+export type FaceCover = typeof FaceCover.Type
+
 // The heads must come from the built 1080 by 1920 file, whose height is the unit of every head.
 export const coveredSpans = (gaze: Gaze, seconds: number, app: App): ReadonlyArray<Covered> => {
   const buttons = textAreaOf(app).buttons
@@ -40,6 +46,11 @@ export const coveredSpans = (gaze: Gaze, seconds: number, app: App): ReadonlyArr
   if (start !== undefined) spans.push({ from: start, to: Math.max(start, Math.min(seconds, heads.length * gaze.step)) })
   return spans
 }
+
+export const faceCoverOf = (gaze: Gaze, seconds: number, app: App): FaceCover =>
+  (gaze.heads ?? []).some((head) => head !== null) ? { state: "seen", covered: coveredSpans(gaze, seconds, app) } : { state: "no-face" }
+
+export const coveredOf = (face: FaceCover): ReadonlyArray<Covered> => face.state === "seen" ? face.covered : []
 
 const SHEET_FRAMES = 6
 const MOST_FRAMES = 9

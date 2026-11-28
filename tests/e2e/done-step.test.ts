@@ -49,10 +49,10 @@ const open = async (page: Page): Promise<unknown> => {
 
 const stepAlert = (page: Page): Locator => page.locator(".body--done > [role=alert]")
 
-test("a 3:10 edit blocks rebuild but does not hide the checked 2:50 download", () => withPage(async (page) => {
-  const checked = { ...PASSING, length: { id: "length", seconds: 170 } } as const
+test("a 3:10 edit for YouTube Shorts blocks rebuild but does not hide the checked 2:50 download", () => withPage(async (page) => {
+  const checked = { ...PASSING, length: { ...PASSING.length, seconds: 170 } } as const
   const view = {
-    ...ready, cut: 190, checks: { ...checked, length: { id: "length", seconds: 190 } },
+    ...ready, cut: 190, checks: { ...checked, length: { ...PASSING.length, seconds: 190, apps: ["Instagram", "YouTube Shorts"] } },
     file: { ...file, fresh: false, seconds: 170, checks: checked }
   } satisfies ReelView
   await page.route("**/api/projects/review/reel", (route) => route.fulfill({ json: view }))
@@ -67,7 +67,7 @@ test("a 3:10 edit blocks rebuild but does not hide the checked 2:50 download", (
 
 test("a valid cut leaves the unchecked 3:30 file playable but does not offer its download", () => withPage(async (page) => {
   const view = {
-    ...ready, cut: 170, checks: { ...PASSING, length: { id: "length", seconds: 170 } },
+    ...ready, cut: 170, checks: { ...PASSING, length: { ...PASSING.length, seconds: 170 } },
     file: { ...file, seconds: 210, fresh: false }
   } satisfies ReelView
   await page.route("**/api/projects/review/reel", (route) => route.fulfill({ json: view }))
@@ -101,8 +101,8 @@ test("switching to TikTok does not keep Instagram's frames, button mask, or face
       checks,
       apps: [{ app: "Instagram", size: 1000 }, { app: "TikTok", size: 1100 }],
       sheets: [
-        { app: "Instagram", frames: [1], covered: [] },
-        { app: "TikTok", frames: [3], covered: [{ from: 2, to: 4 }] }
+        { app: "Instagram", frames: [1], face: { state: "seen", covered: [] } },
+        { app: "TikTok", frames: [3], face: { state: "seen", covered: [{ from: 2, to: 4 }] } }
       ]
     }
   } satisfies ReelView
@@ -117,6 +117,32 @@ test("switching to TikTok does not keep Instagram's frames, button mask, or face
   expect(new URL(source, server.url).searchParams.get("app")).toBe("tiktok")
   expect(await sheet.locator(".done-frame--covered").count()).toBe(1)
   expect(await sheet.locator(".done-zones").evaluate((node) => node.style.getPropertyValue("--buttons-top"))).toBe("41.15%")
+}))
+
+test("a failed face check, a reel with no face, and an old sheet are not shown as a face the buttons leave clear", () => withPage(async (page) => {
+  const view = {
+    ...ready,
+    file: {
+      ...ready.file,
+      apps: [{ app: "Instagram", size: 1000 }, { app: "TikTok", size: 1000 }, { app: "YouTube Shorts", size: 1000 }],
+      sheets: [
+        { app: "Instagram", frames: [1], face: { state: "failed" } },
+        { app: "TikTok", frames: [3], face: { state: "no-face" } },
+        { app: "YouTube Shorts", frames: [5], face: { state: "clear-or-no-face" } }
+      ]
+    }
+  } satisfies ReelView
+  await page.route("**/api/projects/review/reel", (route) => route.fulfill({ json: view }))
+  await open(page)
+  const sheet = page.locator(".done-sheet")
+  await sheet.getByText("Студия не смогла проверить, закрывают ли кнопки Instagram лицо. Посмотрите на кадры сами.", { exact: true }).waitFor()
+  await page.getByRole("tab", { name: "TikTok" }).click()
+  await sheet.getByText("Студия не нашла лицо в собранном ролике и не проверила, закрывают ли его кнопки TikTok.", { exact: true }).waitFor()
+  await page.getByRole("tab", { name: "YouTube Shorts" }).click()
+  await sheet.getByText("Студия не знает, есть ли в этом ролике лицо и закрывают ли его кнопки YouTube Shorts. Чтобы проверить, соберите ролик заново.", { exact: true }).waitFor()
+  expect(await sheet.getByRole("img", { name: "Кадр на 0:05", exact: true }).count()).toBe(1)
+  expect(await sheet.getByText(/нигде не закрывают лицо/).count()).toBe(0)
+  expect(await page.getByRole("link", { name: "Скачать", exact: true }).count()).toBe(1)
 }))
 
 test("an offline idle poll does not leave an alert after the built reel reconnects", () => withPage(async (page) => {

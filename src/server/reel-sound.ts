@@ -17,13 +17,13 @@ const measurePassages = Effect.fnUntraced(function*(work: string, levelled: stri
   }))
 })
 
-const levelReel = Effect.fnUntraced(function*(work: string, parts: ReadonlyArray<PartLevel>, offset: number, output: string, streams: Streams) {
+const levelReel = Effect.fnUntraced(function*(work: string, parts: ReadonlyArray<Part & PartLevel>, offset: number, output: string, streams: Streams) {
   const fs = yield* FileSystem.FileSystem
   const settings = yield* Settings
   const curve = `${work}/curve.txt`
   const gains = gainsOf(parts, offset)
   yield* fs.writeFileString(curve, curveOf(gains))
-  yield* tool("ffmpeg", levelArgs(`${work}/joined.mp4`, curve, output, streams), settings.heavy)
+  yield* tool("ffmpeg", levelArgs(`${work}/joined.mp4`, curve, secondsOf(parts), output, streams), settings.heavy)
   return { sound: yield* measureLoudness(output), gains }
 })
 

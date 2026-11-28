@@ -3,7 +3,7 @@ import { checkList, checkSentence, checkTitle, markOf, placeOf, type Mark, type 
 import { h } from "../dom.ts"
 import { icon } from "./icons.ts"
 
-const MARK_LABEL = { pass: "Пройдена", fail: "Не пройдена", "after-build": "После сборки" } satisfies Record<Mark, string>
+const MARK_LABEL = { pass: "Пройдена", fail: "Не пройдена", note: "Без проверки" } satisfies Record<Mark, string>
 
 const fixPath = (projectId: string, check: ReelCheck): string => {
   const part = placeOf(check)

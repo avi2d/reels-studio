@@ -2,9 +2,7 @@ import { Array as Arr, Effect, FileSystem } from "effect"
 import type { App } from "../shared/brief.ts"
 import type { Captions } from "../shared/captions.ts"
 import { isOpen, type Cut as MontageCut } from "../shared/montage-cut.ts"
-import { judgeSound, jumpsOf, type Levelling } from "../shared/reel.ts"
-import { UNBUILT_LOUDNESS, type BuildChecks, type LoudnessCheck, type PlacesCheck, type TextsCheck } from "../shared/reel-checks.ts"
-import { blockAt } from "../shared/text-names.ts"
+import type { PlacesCheck, ReelChecks, TextsCheck } from "../shared/reel-checks.ts"
 import { firstTextOutside } from "./captions.ts"
 import type { Cut } from "./timeline-files.ts"
 
@@ -55,21 +53,11 @@ const placesCheck = (montage: MontageCut | undefined): PlacesCheck => {
   return part === undefined ? { id: "places", open: open.length } : { id: "places", open: open.length, part }
 }
 
-export const loudnessPartOf = (levelling: Levelling, seconds: number, clips: Cut["clips"]): string | undefined => {
-  const jump = jumpsOf(levelling.series.after, seconds)[0]
-  return judgeSound(levelling.after).level === "bad" && jump !== undefined ? blockAt(clips, jump.from) : undefined
-}
-
-export const loudnessCheck = (levelling: Levelling | undefined, part: string | undefined): LoudnessCheck => {
-  if (levelling === undefined) return UNBUILT_LOUDNESS
-  const { level } = judgeSound(levelling.after)
-  return part === undefined ? { id: "loudness", state: "heard", level } : { id: "loudness", state: "heard", level, part }
-}
-
 export const readChecks = Effect.fnUntraced(function*(dir: string, cut: Cut, montage: MontageCut | undefined, seconds: number, apps: Arr.NonEmptyReadonlyArray<App>) {
   return {
     texts: yield* textsCheck(dir, cut, montage, seconds, apps),
     places: placesCheck(montage),
-    length: { id: "length", seconds }
-  } satisfies BuildChecks
+    length: { id: "length", seconds, apps },
+    loudness: { id: "loudness", apps }
+  } satisfies ReelChecks
 })

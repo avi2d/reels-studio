@@ -9,7 +9,7 @@ export interface NamedText {
   readonly part: string | undefined
 }
 
-export const blockAt = (reel: ReadonlyArray<Clip>, time: number): string | undefined => {
+const blockAt = (reel: ReadonlyArray<Clip>, time: number): string | undefined => {
   let start = 0
   for (const clip of reel) {
     const end = start + clip.end - clip.start

@@ -4,11 +4,10 @@ import { BunServices } from "@effect/platform-bun"
 import { Effect } from "effect"
 import { readReel } from "../../src/server/reel.ts"
 import { reelDownloadAt, reelVideoAt } from "../../src/server/reel-record.ts"
-import { loudnessPartOf } from "../../src/server/reel-checks.ts"
 import { APPS } from "../../src/shared/brief.ts"
 import { NO_CAPTIONS } from "../../src/shared/captions.ts"
 import type { Levelling } from "../../src/shared/reel.ts"
-import type { BuildChecks } from "../../src/shared/reel-checks.ts"
+import type { ReelChecks } from "../../src/shared/reel-checks.ts"
 import { PASSING } from "./reel-check-fixtures.ts"
 
 const made = "2026-01-01T00:00:00.000Z"
@@ -17,11 +16,10 @@ const levelling = {
   series: { before: [], after: [] }, passages: []
 } satisfies Levelling
 
-const checkAt = (seconds: number): BuildChecks => ({
-  texts: PASSING.texts, places: PASSING.places, length: { id: "length", seconds }
-})
+const checkAt = (seconds: number): ReelChecks => ({ ...PASSING, length: { ...PASSING.length, seconds } })
+const storedBefore = (seconds: number) => ({ texts: PASSING.texts, places: PASSING.places, length: { id: "length", seconds } })
 
-const read = async (file: { seconds: number; buildChecks?: unknown; loudnessPart?: string; levelling: Levelling }, current: number) => {
+const read = async (file: { seconds: number; buildChecks?: unknown; loudnessPart?: string; sheets?: unknown; levelling: Levelling }, current: number) => {
   await mkdir("node_modules/.cache", { recursive: true })
   const dir = await mkdtemp("node_modules/.cache/reel-download-")
   try {
@@ -45,7 +43,7 @@ const read = async (file: { seconds: number; buildChecks?: unknown; loudnessPart
 }
 
 test("a checked 2:50 file stays downloadable after the current cut grows to 3:10", async () => {
-  const { view, download } = await read({ seconds: 170, buildChecks: checkAt(170), levelling }, 190)
+  const { view, download } = await read({ seconds: 170, buildChecks: storedBefore(170), levelling }, 190)
   expect(view.file?.fresh).toBe(false)
   expect(view.file?.checks?.length.seconds).toBe(170)
   expect(view.checks.length.seconds).toBe(190)
@@ -68,15 +66,26 @@ test("build checks without app data do not hide the published video or open its 
   expect(download.state).toBe("closed")
 })
 
-test("a loudness jump uses the original block and cannot open a download after that block is moved", async () => {
+test("a checked file stored before per-app loudness keeps its download open, not closed by an app loudness target", async () => {
   const loud = { ...levelling, after: { lufs: -8, lra: 2, truePeak: -2 }, series: { before: [], after: [-14, -14, -8, -8] } }
-  const built = [
-    { video: "take.mov", block: "opening", start: 0, end: 1 },
-    { video: "take.mov", block: "original", start: 1, end: 2 }
+  const { view, download } = await read({ seconds: 2, buildChecks: storedBefore(2), levelling: loud, loudnessPart: "original" }, 2)
+  expect(view.file?.checks?.loudness).toEqual({ id: "loudness", apps: ["Instagram"] })
+  expect(view.file?.checks?.length).toEqual({ id: "length", seconds: 2, apps: ["Instagram"] })
+  expect(download.state).toBe("ready")
+})
+
+test("an old sheet is read as a failed check or an unknown face, not as a face the buttons leave clear", async () => {
+  const sheets = [
+    { app: "Instagram", frames: [1] },
+    { app: "TikTok", frames: [1], covered: [] },
+    { app: "YouTube Shorts", frames: [1], covered: [{ from: 0.5, to: 1.5 }] }
   ]
-  const part = loudnessPartOf(loud, 2, built)
-  expect(part).toBe("original")
-  const { view, download } = await read({ seconds: 2, buildChecks: checkAt(2), levelling: loud, loudnessPart: "original" }, 2)
-  expect(view.file?.checks?.loudness).toEqual({ id: "loudness", state: "heard", level: "bad", part: "original" })
-  expect(download.state).toBe("closed")
+  const { view, playback, published, download } = await read({ seconds: 2, buildChecks: checkAt(2), sheets, levelling }, 2)
+  expect(view.file?.sheets.map((sheet) => sheet.face)).toEqual([
+    { state: "failed" },
+    { state: "clear-or-no-face" },
+    { state: "seen", covered: [{ from: 0.5, to: 1.5 }] }
+  ])
+  expect(playback).toBe(published)
+  expect(download.state).toBe("ready")
 })

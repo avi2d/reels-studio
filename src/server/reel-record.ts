@@ -3,9 +3,9 @@ import { App } from "../shared/brief.ts"
 import { hasCaptions, type Captions } from "../shared/captions.ts"
 import { Face } from "../shared/face.ts"
 import { visualKey, type Shown } from "../shared/inserts.ts"
+import { Covered, type FaceCover } from "../shared/face-cover.ts"
 import { APP_FILE_NAME, Levelling, Sheet, VideoColour, type PictureSide } from "../shared/reel.ts"
-import { BuildChecks, opensDownload, type ReelChecks } from "../shared/reel-checks.ts"
-import { loudnessCheck } from "./reel-checks.ts"
+import { opensDownload, PlacesCheck, ReelChecks, TextsCheck } from "../shared/reel-checks.ts"
 import { frameName } from "./reel-sheet.ts"
 import { Frame, Push } from "../shared/timeline.ts"
 
@@ -32,23 +32,52 @@ const recordFields = {
   captions: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed(""))),
   face: Face.pipe(Schema.withDecodingDefaultKey(Effect.succeed("off" as const))),
   levelling: Schema.optionalKey(Levelling),
-  buildChecks: Schema.optionalKey(BuildChecks).pipe(Schema.catchDecoding(() => Effect.succeedNone)),
-  loudnessPart: Schema.optionalKey(Schema.String),
-  sheets: Schema.Array(Sheet).pipe(Schema.withDecodingDefaultKey(Effect.succeed([])))
+  buildChecks: Schema.optionalKey(ReelChecks),
+  sheets: Schema.Array(Sheet)
 }
 export const Record = Schema.Struct({ ...recordFields, files: Schema.NonEmptyArray(AppFile) })
 export type Record = typeof Record.Type
-const OneFileRecord = Schema.Struct({ ...recordFields, video: Schema.String })
-const decodeStored = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Union([Record, OneFileRecord])))
 export const encodeRecord = Schema.encodeEffect(Schema.fromJsonString(Record))
+
+const ChecksWithoutLengthApps = Schema.Struct({ texts: TextsCheck, places: PlacesCheck, length: Schema.Struct({ id: Schema.Literal("length"), seconds: Schema.Finite }) })
+const SheetWithoutFaceState = Schema.Struct({ app: App, frames: Schema.Array(Schema.Finite), covered: Schema.optionalKey(Schema.Array(Covered)) })
+const storedFields = {
+  ...recordFields,
+  buildChecks: Schema.optionalKey(Schema.Union([ReelChecks, ChecksWithoutLengthApps])).pipe(Schema.catchDecoding(() => Effect.succeedNone)),
+  sheets: Schema.Array(Schema.Union([Sheet, SheetWithoutFaceState])).pipe(Schema.withDecodingDefaultKey(Effect.succeed([])))
+}
+const StoredRecord = Schema.Struct({ ...storedFields, files: Schema.NonEmptyArray(AppFile) })
+const OneFileRecord = Schema.Struct({ ...storedFields, video: Schema.String })
+const decodeStored = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Union([StoredRecord, OneFileRecord])))
+type Stored = typeof StoredRecord.Type
+
+// The checks ran for the apps the reel was built for, so those apps are the ones its length and loudness rows name.
+const checksOf = (checks: NonNullable<Stored["buildChecks"]>, files: Record["files"]): ReelChecks => {
+  if ("loudness" in checks) return checks
+  const apps = Arr.map(files, (file) => file.app)
+  return { ...checks, length: { ...checks.length, apps }, loudness: { id: "loudness", apps } }
+}
+
+// A sheet without a face state could not tell a reel with no face from one whose face the buttons leave clear.
+const faceOf = (sheet: Stored["sheets"][number]): FaceCover => {
+  if ("face" in sheet) return sheet.face
+  if (sheet.covered === undefined) return { state: "failed" }
+  return sheet.covered.length === 0 ? { state: "clear-or-no-face" } : { state: "seen", covered: sheet.covered }
+}
+
+const recordFrom = (stored: Omit<Stored, "files">, files: Record["files"]): Record => {
+  const { buildChecks, sheets, ...rest } = stored
+  const upgraded = { ...rest, files, sheets: sheets.map((sheet) => ({ app: sheet.app, frames: sheet.frames, face: faceOf(sheet) })) }
+  return buildChecks === undefined ? upgraded : { ...upgraded, buildChecks: checksOf(buildChecks, files) }
+}
 
 // A reel built before one file per app holds its one file, fitted to Instagram.
 const decodeRecord = (text: string): Record | undefined => Option.match(decodeStored(text), {
   onNone: () => undefined,
   onSome: (stored) => {
-    if ("files" in stored) return stored
+    if ("files" in stored) return recordFrom(stored, stored.files)
     const { video, ...rest } = stored
-    return { ...rest, files: [{ app: "Instagram", video }] }
+    return recordFrom(rest, [{ app: "Instagram", video }])
   }
 })
 
@@ -121,15 +150,12 @@ export const reelVideoAt = Effect.fnUntraced(function*(dir: string, made: string
   return file === undefined ? undefined : yield* builtFileAt(dir, file.video)
 })
 
-export const fileChecks = (record: Record): ReelChecks | undefined =>
-  record.buildChecks === undefined ? undefined : { ...record.buildChecks, loudness: loudnessCheck(record.levelling, record.loudnessPart) }
-
 export const reelDownloadAt = Effect.fnUntraced(function*(dir: string, made: string, app: App | undefined) {
   const reel = yield* publishedReel(dir)
   if (reel === undefined || reel.record.made !== made) return { state: "missing" } as const
   const file = app === undefined ? reel.targets[0] : reel.targets.find((one) => one.app === app)
   if (file === undefined) return { state: "missing" } as const
-  return opensDownload(fileChecks(reel.record)) ? { state: "ready", target: file.target } as const : { state: "closed" } as const
+  return opensDownload(reel.record.buildChecks) ? { state: "ready", target: file.target } as const : { state: "closed" } as const
 })
 
 export interface SheetFrame {

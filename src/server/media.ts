@@ -15,7 +15,7 @@ import { Settings } from "./settings.ts"
 import { buildReel, readReel } from "./reel.ts"
 import { reelDownloadAt, reelFrameAt, reelPictureAt, reelVideoAt, type Picture, type ReelVersion, type SheetFrame } from "./reel-record.ts"
 import { readChecks } from "./reel-checks.ts"
-import { buildFailures, checkSentence, DOWNLOAD_CLOSED, type BuildChecks } from "../shared/reel-checks.ts"
+import { buildFailures, checkSentence, DOWNLOAD_CLOSED, type ReelChecks } from "../shared/reel-checks.ts"
 import { noFaceOf, runTrial } from "./retouch.ts"
 import { checkSound, readSoundCheck, soundKeyOf } from "./sound-check.ts"
 import { readCut, readCutAndMontage, readEdits, readTimeline, type Cut } from "./timeline-files.ts"
@@ -163,7 +163,7 @@ const checkedCut = Effect.fnUntraced(function*(dir: string) {
   return { cut, apps, checks }
 })
 
-const buildProblem = (checks: BuildChecks): string | undefined => {
+const buildProblem = (checks: ReelChecks): string | undefined => {
   if (checks.length.seconds === 0) return "В монтаже нет ни одного блока. Сначала соберите блоки."
   const failed = buildFailures(checks)[0]
   return failed === undefined ? undefined : checkSentence(failed)
