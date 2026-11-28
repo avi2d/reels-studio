@@ -220,4 +220,3 @@ export const readCutAndMontage = Effect.fnUntraced(function*(dir: string, names:
   const montage = view.timeline.state === "ready" ? cutOfPage(view, view.timeline, heard.transcripts, view.timeline.edits) : undefined
   return { cut: yield* cutOfHeard(dir, heard, edits), montage }
 })
-
