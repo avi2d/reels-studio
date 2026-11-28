@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { BunServices } from "@effect/platform-bun"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { TestClock } from "effect/testing"
 import { readReel } from "../../src/server/reel.ts"
 import { checkedExports } from "../../src/server/reel-duration.ts"
 import { reelDownloadAt, reelVideoAt } from "../../src/server/reel-record.ts"
@@ -52,6 +54,45 @@ test("the retained published Shorts duration comes from its own container, not t
     expect(await run(reelVideoAt(dir, made, "after", "YouTube Shorts"))).toBe(shorts)
     const newExport = await run(Effect.result(checkedExports([{ app: "YouTube Shorts", to: shorts }])))
     expect(newExport).toMatchObject({ _tag: "Failure", failure: { _tag: "ExportTooLong" } })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}, 15000)
+
+test("a retained duration probe that fails once does not keep the download closed, and a good reading is not probed again", async () => {
+  await mkdir("node_modules/.cache", { recursive: true })
+  const dir = await mkdtemp("node_modules/.cache/retained-duration-retry-")
+  const shorts = `${dir}/reel/shorts.mp4`
+  let probes = 0
+  const failsOnce = Layer.effect(ChildProcessSpawner.ChildProcessSpawner, Effect.map(ChildProcessSpawner.ChildProcessSpawner, (real) =>
+    ChildProcessSpawner.make((command) => Effect.suspend(() => {
+      probes += 1
+      return real.spawn(probes === 1 ? ChildProcess.make("sh", ["-c", "exit 75"]) : command)
+    }))))
+  try {
+    await mkdir(`${dir}/reel`)
+    await exportTo(shorts, "180")
+    await writeFile(`${dir}/reel/reel.json`, JSON.stringify({
+      made,
+      parts: [{ video: "take.mov", start: 0, frames: 5400 }],
+      files: [{ app: "YouTube Shorts", video: "shorts.mp4" }],
+      buildChecks: { ...before, texts: { ...before.texts, apps: ["YouTube Shorts"] } }
+    }))
+    const download = Effect.map(reelDownloadAt(dir, made, "YouTube Shorts"), (answer) => ({ answer, probes }))
+    const polls = await run(Effect.gen(function*() {
+      const failed = yield* download
+      const cooling = yield* download
+      yield* TestClock.adjust("1 minute")
+      const recovered = yield* download
+      const remembered = yield* download
+      return [failed, cooling, recovered, remembered]
+    }).pipe(Effect.provide(Layer.mergeAll(failsOnce, TestClock.layer()))))
+    expect(polls).toEqual([
+      { answer: { state: "closed" }, probes: 1 },
+      { answer: { state: "closed" }, probes: 1 },
+      { answer: { state: "ready", target: shorts }, probes: 2 },
+      { answer: { state: "ready", target: shorts }, probes: 2 }
+    ])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

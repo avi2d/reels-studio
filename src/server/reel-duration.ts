@@ -1,4 +1,4 @@
-import { Array as Arr, Data, Effect, FileSystem, Option, Schema } from "effect"
+import { Array as Arr, Cache, Data, Effect, Exit, FileSystem, Option, Schema } from "effect"
 import type { App } from "../shared/brief.ts"
 import { DurationSeconds, markOf, type PublishedChecks } from "../shared/reel-checks.ts"
 import { tool } from "./media-jobs.ts"
@@ -23,27 +23,35 @@ export const checkedExports = Effect.fnUntraced(function*(exports: Arr.NonEmptyR
   return files
 })
 
-const cache = new Map<string, ReturnType<typeof readDuration>>()
-const CACHE_LIMIT = 256
+class RetainedFile extends Data.Class<{
+  readonly file: string
+  readonly size: string
+  readonly ino: number | undefined
+  readonly mtime: number | undefined
+}> {}
 
-function readDuration(file: string) {
-  return measureDuration(file).pipe(
-    Effect.tapError((error) => Effect.logWarning("the retained reel duration could not be read", error)),
-    Effect.orElseSucceed(() => undefined)
-  )
-}
+const makeDurations = Cache.makeWith(
+  ({ file }: RetainedFile) => measureDuration(file).pipe(
+    Effect.tapError((error) => Effect.logWarning("the retained reel duration could not be read", error))
+  ),
+  {
+    capacity: 256,
+    timeToLive: (exit) => Exit.isSuccess(exit) ? "Infinity" : "10 seconds",
+    requireServicesAt: "lookup"
+  }
+)
+let durations: Effect.Success<typeof makeDurations> | undefined
+const retainedDurations = Effect.suspend(() =>
+  durations === undefined ? Effect.map(makeDurations, (made) => durations ??= made) : Effect.succeed(durations))
 
 export const retainedDuration = Effect.fnUntraced(function*(file: string) {
   const fs = yield* FileSystem.FileSystem
   const info = yield* fs.stat(file)
-  const key = JSON.stringify([file, String(info.size), Option.getOrUndefined(info.ino), Option.getOrUndefined(info.mtime)])
-  const remembered = cache.get(key)
-  if (remembered !== undefined) return yield* remembered
-  const read = yield* Effect.cached(readDuration(file))
-  if (cache.size >= CACHE_LIMIT) {
-    const oldest = cache.keys().next()
-    if (!oldest.done) cache.delete(oldest.value)
-  }
-  cache.set(key, read)
-  return yield* read
+  const key = new RetainedFile({
+    file,
+    size: String(info.size),
+    ino: Option.getOrUndefined(info.ino),
+    mtime: Option.getOrUndefined(info.mtime)?.getTime()
+  })
+  return yield* Cache.get(yield* retainedDurations, key).pipe(Effect.orElseSucceed(() => undefined))
 })

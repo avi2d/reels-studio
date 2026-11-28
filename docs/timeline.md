@@ -158,7 +158,8 @@ It names the app whose margins a text leaves and reuses the result until the app
 The worker reads the app choice and the cut together when the build starts.
 
 The studio trims the levelled audio to the picture and measures each finished MP4's container duration before it publishes.
-For a retained file with saved text and question checks but no saved file duration, the studio reads the MP4 and keeps the result in memory until the file changes.
+For a retained file with saved text and question checks but no saved file duration, the studio reads the MP4 and keeps a good reading in memory until the file changes.
+After a failed reading it reads the MP4 again on the first check 10 seconds later.
 The length row names the apps whose exports exceed their limits.
 Edits after a build affect «Собрать заново», not the previous files' checks.
 If the studio cannot verify the built files, they stay playable and «Ролики» says «Для скачивания соберите ролик заново.».
