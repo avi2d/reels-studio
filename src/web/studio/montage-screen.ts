@@ -8,7 +8,7 @@ import { formatLength } from "../format.ts"
 import { insertView, type InsertView } from "../insert-view.ts"
 import type { Playing } from "../montage.ts"
 import { montageSound, type MontageSound } from "../montage-sound.ts"
-import type { Loaded } from "../timeline-draw.ts"
+import type { Loaded } from "../timeline-load.ts"
 import type { Ticket } from "../timeline-save.ts"
 import { paintSubtitle } from "../timeline-subtitles.ts"
 import { icon } from "./icons.ts"
@@ -81,18 +81,18 @@ export const montageScreen = (projectId: string): Screen => {
     go: button("main", WATCH, {}, "play"),
     clock: h("span", { class: "clock" }),
     nav: h("div", { class: "parts-holder" }),
-    detail: h("div", { class: "detail-holder" }),
+    detail: h("div", {}),
     next: h("div", { class: "next" })
   }
   const frame = h("div", { class: "frame" }, parts.overlay.node, parts.thought, parts.subtitle)
   const work = h("div", { class: "montage", hidden: true },
     h("div", { class: "montage-viewer" }, frame, h("div", { class: "montage-viewer__bar" }, parts.go, parts.clock), parts.sound.node),
-    parts.nav, parts.detail)
+    parts.nav, h("div", { class: "detail-holder" }, parts.toast, parts.detail))
   const body = h("div", { class: "body body--montage" },
     h("div", { class: "head" },
       h("h1", { tabindex: "-1" }, "Монтаж ", parts.figure),
       h("div", { class: "head__acts" }, parts.asks, parts.undo, parts.redo)),
-    parts.problem, parts.notes, parts.toast, work, parts.next)
+    parts.problem, parts.notes, work, parts.next)
   return { ...parts, frame, work, body }
 }
 

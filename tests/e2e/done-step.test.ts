@@ -77,7 +77,7 @@ test("a passing cut does not relabel an oversized published Shorts or offer its 
   await open(page)
   const lengths = page.locator('[data-check="length"]')
   await lengths.getByText(/Ролик длиннее 3:00 не подходит для YouTube Shorts/).waitFor()
-  expect(await lengths.getByRole("link", { name: "Исправить", exact: true }).getAttribute("href")).toBe("/new/review/montage")
+  expect(await lengths.getByRole("link", { name: "Исправить", exact: true }).getAttribute("href")).toBe("/p/review/montage")
   expect(await page.getByRole("link", { name: "Скачать", exact: true }).count()).toBe(0)
   expect(await page.locator("video").isVisible()).toBe(true)
 }))

@@ -3,7 +3,6 @@
 Reels studio is a web page served from a home computer, where a person prepares vertical videos for Instagram.
 The person uploads a video, writes in a chat in plain words, and the studio answers with a plan before it changes anything.
 The studio writes down every word of an uploaded video with its time, and the chat model reads that text.
-The page shows the text with the planned removals struck through, and its player skips them.
 The studio builds one 1080 by 1920 file for each chosen app.
 The download opens after the [text, question, and length checks](docs/timeline.md#download-checks) pass.
 It brings the skin colour of the later videos to the first.
