@@ -493,23 +493,48 @@ const renamePersists: ProductCheck = {
 }
 
 const savedLinks: ProductCheck = {
-  name: "a saved link to /new, /videos or a reel of the old studio opens the matching screen of the studio at / instead of a missing page",
+  name: "saved path and hash links open the matching studio screen without dropping search parameters or keeping the legacy fragment",
   run: async (page) => {
     page.setDefaultTimeout(timeout)
     const title = "Ролик по сохранённой ссылке"
     const id = await createReel(page, title)
-    const opened = async (saved: string): Promise<string> => {
-      await page.goto(address(saved))
-      await page.getByRole("heading", { level: 1 }).waitFor()
-      return new URL(page.url()).pathname
+    const currentAddress = (): string => {
+      const url = new URL(page.url())
+      return url.pathname + url.search + url.hash
     }
-    assert.equal(await opened("/new"), HOME_PATH)
-    assert.equal(await opened("/videos"), HOME_PATH)
-    assert.equal(await opened(`/new/${id}/plan`), stepPath(id, "plan"))
-    assert.equal(await opened(`/new/${id}`), stepPath(id, "records"))
-    assert.equal(await opened(`/p/${id}`), stepPath(id, "records"))
+    const opened = async (saved: string, heading: string | RegExp): Promise<string> => {
+      await page.goto(address(saved))
+      await page.getByRole("heading", { name: heading, exact: true, level: 1 }).waitFor()
+      return currentAddress()
+    }
+    assert.equal(await opened("/new", "Ролики"), HOME_PATH)
+    assert.equal(await opened("/videos", "Ролики"), HOME_PATH)
+    assert.equal(await opened(`/new/${id}/plan`, "План"), stepPath(id, "plan"))
+    assert.equal(await opened(`/new/${id}`, "Выберите записи"), stepPath(id, "records"))
+    assert.equal(await opened(`/p/${id}`, "Выберите записи"), stepPath(id, "records"))
+    const search = "?part=part-2&note=a%20b"
+    assert.equal(await opened(`/new${search}`, "Ролики"), HOME_PATH + search)
+    assert.equal(await opened(`/videos${search}`, "Ролики"), HOME_PATH + search)
+    assert.equal(await opened(`/new/${id}/montage${search}`, /^Монтаж(?: \d+:\d{2})?$/u), stepPath(id, "montage") + search)
+    assert.equal(await opened(`/new/${id}${search}`, "Выберите записи"), stepPath(id, "records") + search)
+    assert.equal(await opened(`/p/${id}${search}`, "Выберите записи"), stepPath(id, "records") + search)
+    assert.equal(await opened("/#/videos", "Ролики"), HOME_PATH)
+    assert.equal(await opened(`/#/p/${id}`, "Выберите записи"), stepPath(id, "records"))
+    assert.equal(await opened(`/${search}#/p/${id}`, "Выберите записи"), stepPath(id, "records") + search)
+    await page.goto(address(HOME_PATH))
+    await page.getByRole("heading", { name: "Ролики", exact: true, level: 1 }).waitFor()
+    await page.evaluate((reel) => { location.hash = `#/p/${reel}` }, id)
+    await page.getByRole("heading", { name: "Выберите записи", exact: true, level: 1 }).waitFor()
+    assert.equal(currentAddress(), stepPath(id, "records"))
+    await page.goto(address(HOME_PATH))
+    await page.getByRole("heading", { name: "Ролики", exact: true, level: 1 }).waitFor()
+    await page.evaluate(() => { location.hash = "#/videos" })
+    await page.waitForURL(address(HOME_PATH))
+    assert.equal(currentAddress(), HOME_PATH)
+    await page.goto(address(stepPath(id, "records")))
+    await page.getByRole("heading", { name: "Выберите записи", exact: true, level: 1 }).waitFor()
     await deleteReel(page, title)
-    return { targets: ["/new opens the reel list", "/videos opens the reel list", "/new/<reel>/plan opens step 2", "/new/<reel> and /p/<reel> open step 1"], found: [] }
+    return { targets: ["/new and /videos open the reel list", "/new/<reel>/plan opens step 2", "/new/<reel> and /p/<reel> open step 1", "legacy redirects and canonical rewrites preserve search parameters", "saved hash links clear the fragment on load and hashchange"], found: [] }
   }
 }
 

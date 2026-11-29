@@ -46,6 +46,13 @@ const pageAt = (pathname: string): Page | undefined => {
   return isStep(step) ? { kind: "reel", id, step } : undefined
 }
 
+const savedPath = (): string | undefined => {
+  if (location.pathname !== HOME_PATH) return undefined
+  if (location.hash === "#/videos") return HOME_PATH
+  const id = /^#\/p\/([a-z0-9-]+)$/u.exec(location.hash)?.[1]
+  return id === undefined ? undefined : stepPath(id, "records")
+}
+
 const show = (kind: "home" | "reel", ...nodes: ReadonlyArray<Node>): void => {
   app.className = `app app--${kind}`
   app.replaceChildren(...nodes)
@@ -132,13 +139,15 @@ const route = (moved: boolean): void => {
   stopLoad?.()
   leaveStep?.()
   leaveStep = undefined
+  const saved = savedPath()
+  if (saved !== undefined) history.replaceState(history.state, "", saved + location.search)
   const page = pageAt(location.pathname)
   if (page?.kind !== "reel" || room?.id !== page.id) leaveChat()
   if (page === undefined) {
     showFailure("Такой страницы в студии нет.")
     return
   }
-  if (page.kind === "reel" && page.step === undefined) history.replaceState(history.state, "", stepPath(page.id, "records"))
+  if (page.kind === "reel" && page.step === undefined) history.replaceState(history.state, "", stepPath(page.id, "records") + location.search + location.hash)
   const view = page.kind === "list" ? listPage() : reelPage(page.id, page.step ?? "records")
   stopLoad = run(Effect.map(view, () => {
     if (!moved) return
@@ -174,4 +183,5 @@ const refuseDrop = (event: DragEvent): void => {
 document.addEventListener("dragover", refuseDrop)
 document.addEventListener("drop", refuseDrop)
 globalThis.addEventListener("popstate", () => { route(true) })
+globalThis.addEventListener("hashchange", () => { route(true) })
 route(false)

@@ -1,5 +1,5 @@
 import { Data, Effect, FileSystem, Layer, Path } from "effect"
-import { HttpRouter, HttpServerResponse } from "effect/http"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HOME_PATH, PROJECT_PREFIX, projectPath } from "../shared/page.ts"
 import { Settings } from "./settings.ts"
 
@@ -19,7 +19,12 @@ const OLD_STUDIO_PATH = "/new"
 const VIDEOS_PATH = "/videos"
 
 const moved = (to: (params: Readonly<Record<string, string | undefined>>) => string) =>
-  Effect.map(HttpRouter.params, (params) => HttpServerResponse.redirect(to(params), { status: 301, headers: NO_STORE }))
+  Effect.gen(function*() {
+    const params = yield* HttpRouter.params
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const search = new URL(request.url, "http://localhost").search
+    return HttpServerResponse.redirect(to(params) + search, { status: 301, headers: NO_STORE })
+  })
 
 export const pageRoutes = Layer.unwrap(Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
