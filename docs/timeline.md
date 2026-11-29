@@ -11,6 +11,8 @@ The page calls a block «Часть».
 The reel list opens at `/`.
 Each reel opens at `/p/<reel>/<step>` with five steps: «Записи», «План», «Монтаж», «Оформление» and «Ролики».
 An address under `/new` or `/videos` from before opens the matching screen at `/`.
+Saved `/#/videos` links open `/`, and saved `/#/p/<reel>` links open `/p/<reel>/records`, with the hash cleared.
+Redirects and saved-link rewrites preserve query parameters, so `/new/<reel>/montage?part=x` opens `/p/<reel>/montage?part=x`.
 The top bar holds «Студия», which returns to the reel list, and the title of the reel.
 The rail lists the five steps, marks a step that is done with a check and names the open step, such as «3 из 5 · Монтаж».
 The chat opens from every step.
