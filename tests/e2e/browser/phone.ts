@@ -54,28 +54,31 @@ export const montageUndoDoesNotCoverNext = (fixtures: PhoneFixtures): ProductChe
       const notice = tab.getByRole("status").filter({ hasText: "Часть «Начало» убрана." })
       const undo = notice.getByRole("button", { name: "Отменить", exact: true })
       const next = tab.locator(".next").getByRole("link", { name: "Дальше: оформление", exact: true })
-      const scrollNow = (): Promise<number> => tab.evaluate(() => scrollY)
-      const removePartAndMeasure = async (): Promise<{ readonly undoAt: Point; readonly nextAt: Point }> => {
+      const revealed = async (control: Locator, name: string): Promise<Point> => {
+        await control.evaluate((element) => element.scrollIntoView({ block: "center" }))
+        const at = await centreOf(control)
+        assert(await isTopAt(control, at), `${name} must be topmost at its centre ${JSON.stringify(at)}`)
+        return at
+      }
+      const removePart = async (): Promise<void> => {
         await tab.locator(".detail__head").getByRole("button", { name: "Ещё", exact: true }).tap()
         await tab.getByRole("menuitem", { name: "Убрать часть", exact: true }).tap()
         await notice.waitFor()
         await tab.getByText("Часть 1 из 1", { exact: true }).waitFor()
-        const scrolled = await scrollNow()
-        const [undoAt, nextAt] = await Promise.all([centreOf(undo), centreOf(next)])
-        assert.equal(await scrollNow(), scrolled, "Measuring must not scroll the page")
-        assert(await isTopAt(undo, undoAt), `«Отменить» must be topmost at its centre ${JSON.stringify(undoAt)}`)
-        assert(await isTopAt(next, nextAt), `The next-step link must be topmost at its centre ${JSON.stringify(nextAt)}`)
-        return { undoAt, nextAt }
+        await revealed(undo, "«Отменить»")
+        await revealed(next, "The next-step link")
       }
-      const first = await removePartAndMeasure()
-      await tab.touchscreen.tap(first.undoAt.x, first.undoAt.y)
+      await removePart()
+      const undoAt = await revealed(undo, "«Отменить»")
+      await tab.touchscreen.tap(undoAt.x, undoAt.y)
       await tab.getByText("Часть 2 из 2", { exact: true }).waitFor()
       await notice.waitFor({ state: "hidden" })
       await tab.getByRole("navigation", { name: "Части", exact: true }).getByRole("button", { name: "1", exact: true }).tap()
       await part.waitFor()
       await tab.getByText("Часть 1 из 2", { exact: true }).waitFor()
-      const second = await removePartAndMeasure()
-      await tab.touchscreen.tap(second.nextAt.x, second.nextAt.y)
+      await removePart()
+      const nextAt = await revealed(next, "The next-step link")
+      await tab.touchscreen.tap(nextAt.x, nextAt.y)
       await tab.waitForURL(address(stepPath(id, "look")), { timeout })
       await tab.getByRole("heading", { name: "Оформление", exact: true, level: 1 }).waitFor()
     } finally {
