@@ -1,5 +1,5 @@
-import type { TextPlace } from "../shared/captions.ts"
-import type { Clip, Placed } from "../shared/timeline.ts"
+import type { TextPlace } from "./captions.ts"
+import type { Clip, Placed } from "./timeline.ts"
 
 export const TITLE = "Заголовок"
 

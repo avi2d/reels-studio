@@ -54,9 +54,10 @@ export const partGainsOf = (gains: ReadonlyArray<Gain>, parts: ReadonlyArray<Par
     }
   })
 
-export const levelArgs = (source: string, curve: string, output: string, streams: Streams): ReadonlyArray<string> => [
+// The decoded AAC of the joined reel runs past its last frame, so the sound is cut to the picture's length, which an app's limit counts.
+export const levelArgs = (source: string, curve: string, seconds: number, output: string, streams: Streams): ReadonlyArray<string> => [
   "-hide_banner", "-loglevel", "error", "-y", "-i", source,
   ...streamMaps(streams),
-  "-af", `aresample=${SAMPLE_RATE},asetnsamples=n=${FRAME_SAMPLES}:p=0,asendcmd=f=${curve},volume=1,alimiter=limit=${LIMIT_LINEAR}:attack=5:release=50:level=disabled`,
+  "-af", `aresample=${SAMPLE_RATE},asetnsamples=n=${FRAME_SAMPLES}:p=0,asendcmd=f=${curve},volume=1,alimiter=limit=${LIMIT_LINEAR}:attack=5:release=50:level=disabled,atrim=end_sample=${Math.round(seconds * SAMPLE_RATE)}`,
   "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", "-f", "mp4", output
 ]

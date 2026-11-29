@@ -42,8 +42,10 @@ const NO_FACE = {
   unseen: "Ролик не собрался: студия не нашла лицо. На шаге «Оформление» выберите для лица «Как есть» и соберите ролик заново."
 } satisfies Record<NoFace, string>
 
-export const failureText = (failure: Failure): string =>
-  failure.noFace === undefined ? "Ролик не собрался. Подробности в журнале студии. Попробуйте собрать ролик ещё раз." : NO_FACE[failure.noFace]
+export const failureText = (failure: Failure): string => {
+  if (failure.length !== undefined) return "Ролик не собрался."
+  return failure.noFace === undefined ? "Ролик не собрался. Подробности в журнале студии. Попробуйте собрать ролик ещё раз." : NO_FACE[failure.noFace]
+}
 
 const madeAt = (iso: string): string =>
   new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso))
@@ -54,7 +56,10 @@ export const appOf = (file: File, chosen: App | undefined): App =>
 
 const sizeOf = (file: File, app: App): number => file.apps.find((one) => one.app === app)?.size ?? file.apps[0].size
 
-export const factsOf = (file: File, app: App): string => `${formatLength(file.seconds)} · ${formatSize(sizeOf(file, app))} · собран ${madeAt(file.made)}`
+export const factsOf = (file: File, app: App): string => {
+  const seconds = file.checks?.length.files.find((one) => one.app === app)?.seconds ?? file.seconds
+  return `${formatLength(seconds)} · ${formatSize(sizeOf(file, app))} · собран ${madeAt(file.made)}`
+}
 
 export const downloadLabel = (file: File, app: App): string => file.apps.length > 1 ? `Скачать для ${app}` : "Скачать"
 

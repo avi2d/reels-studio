@@ -1,12 +1,15 @@
 import { Schema } from "effect"
 import { App } from "./brief.ts"
 import { Face, NoFace } from "./face.ts"
+import { FaceCover } from "./face-cover.ts"
+import { PublishedChecks, ReelChecks } from "./reel-checks.ts"
 
 export const APP_FILE_NAME = { Instagram: "instagram", "YouTube Shorts": "youtube", TikTok: "tiktok" } as const satisfies Record<App, string>
 
 export const ReelJob = Schema.Union([
   Schema.Struct({ state: Schema.Literals(["idle", "waiting"]) }),
-  Schema.Struct({ state: Schema.Literal("failed"), noFace: Schema.optionalKey(NoFace) }),
+  Schema.Struct({ state: Schema.Literal("failed"), length: PublishedChecks.fields.length, noFace: Schema.optionalKey(Schema.Never) }),
+  Schema.Struct({ state: Schema.Literal("failed"), noFace: Schema.optionalKey(NoFace), length: Schema.optionalKey(Schema.Never) }),
   Schema.Struct({ state: Schema.Literal("running"), done: Schema.Finite })
 ])
 export type ReelJob = typeof ReelJob.Type
@@ -128,6 +131,9 @@ export const previewDb = (parts: ReadonlyArray<PartGains>, video: string, time: 
   return nearest === undefined ? 0 : gainAt(nearest.gains, time)
 }
 
+export const Sheet = Schema.Struct({ app: App, frames: Schema.Array(Schema.Finite), face: FaceCover })
+export type Sheet = typeof Sheet.Type
+
 export const AppSize = Schema.Struct({ app: App, size: Schema.Finite })
 export type AppSize = typeof AppSize.Type
 
@@ -135,6 +141,7 @@ export const ReelView = Schema.Struct({
   job: ReelJob,
   cut: Schema.Finite,
   face: Face,
+  checks: ReelChecks,
   file: Schema.optionalKey(Schema.Struct({
     made: Schema.String,
     seconds: Schema.Finite,
@@ -142,7 +149,9 @@ export const ReelView = Schema.Struct({
     fresh: Schema.Boolean,
     face: Face,
     colour: Schema.optionalKey(ColourView),
-    levelling: Schema.optionalKey(Levelling)
+    levelling: Schema.optionalKey(Levelling),
+    checks: Schema.optionalKey(PublishedChecks),
+    sheets: Schema.Array(Sheet)
   }))
 })
 export type ReelView = typeof ReelView.Type
