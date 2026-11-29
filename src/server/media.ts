@@ -11,11 +11,14 @@ import { keyOf, listenAgain, makeShelves, orBroken, videosIn, type Failures, typ
 import { Projects } from "./projects.ts"
 import { sourceNames } from "./reuse.ts"
 import { Settings } from "./settings.ts"
-import { buildReel, readReel } from "./reel.ts"
-import { reelPictureAt, reelVideoAt, type Picture, type ReelVersion } from "./reel-record.ts"
+import { readReel } from "./reel.ts"
+import { reelDownloadAt, reelFrameAt, reelPictureAt, reelVideoAt, type Picture, type ReelVersion, type SheetFrame } from "./reel-record.ts"
+import { buildProblem, checkedBuild, checkedCut } from "./media-checks.ts"
+import { DOWNLOAD_CLOSED } from "../shared/reel-checks.ts"
 import { readNoise } from "./looks.ts"
 import { noiseHandlers, queueWaiting, trialHandlers, type NoiseHandlers, type TrialHandlers } from "./media-looks.ts"
 import { runCleaning } from "./noise.ts"
+import { ExportTooLong } from "./reel-duration.ts"
 import { noFaceOf, runTrial } from "./retouch.ts"
 import { checkSound, readSoundCheck, soundKeyOf } from "./sound-check.ts"
 import { readCut, readTimeline, type Cut } from "./timeline-files.ts"
@@ -127,19 +130,29 @@ const nextReel = Effect.fnUntraced(function*(reels: Reels, closed: ReadonlySet<s
 const startReel = (reels: Reels, dir: string): Effect.Effect<boolean> =>
   Ref.modify(reels, (map) => map.get(dir)?.state === "waiting" ? [true, new Map([...map, [dir, { state: "running", done: 0 }]])] : [false, map])
 
-const failedJob = (cause: Cause.Cause<unknown>): ReelJob => Option.match(noFaceOf(cause), {
-  onNone: () => ({ state: "failed" }),
-  onSome: (noFace) => ({ state: "failed", noFace })
-})
+const failedJob = (cause: Cause.Cause<unknown>): ReelJob => {
+  const failure = Option.getOrUndefined(Cause.findErrorOption(cause))
+  if (failure instanceof ExportTooLong) return { state: "failed", length: failure.length }
+  return Option.match(noFaceOf(cause), {
+    onNone: () => ({ state: "failed" }),
+    onSome: (noFace) => ({ state: "failed", noFace })
+  })
+}
 
-type Build<E, R> = (dir: string, cut: Cut, onDone: (share: number) => Effect.Effect<void>) => Effect.Effect<void, E, R>
+type Progress = (share: number) => Effect.Effect<void>
+type Build<E, R> = (dir: string, onDone: Progress) => Effect.Effect<void, E, R>
 
 const reelTask = <E, R>(reels: Reels, dir: string, build: Build<E, R>) =>
   Effect.gen(function*() {
     if (!(yield* startReel(reels, dir))) return
-    const cut = yield* readCut(dir, yield* sourceNames(dir))
-    yield* build(dir, cut, (done) => setReel(reels, dir, { state: "running", done }))
+    yield* build(dir, (done) => setReel(reels, dir, { state: "running", done }))
   }).pipe(Effect.onExit((exit) => Exit.isFailure(exit) && !Cause.hasInterrupts(exit.cause) ? setReel(reels, dir, failedJob(exit.cause)) : forgetReel(reels, dir)))
+
+const withCut = <E, R>(build: (dir: string, cut: Cut, onDone: Progress) => Effect.Effect<void, E, R>) =>
+  (dir: string, onDone: Progress) => Effect.gen(function*() {
+    const cut = yield* readCut(dir, yield* sourceNames(dir))
+    yield* build(dir, cut, onDone)
+  })
 
 type Tried = Ref.Ref<ReadonlyMap<string, string>>
 
@@ -156,13 +169,13 @@ const step = Effect.fnUntraced(function*(failures: Failures, tried: Tried, work:
   const unheard = yield* nextUnheard(failures.unheard, jobs)
   if (unheard !== undefined) return yield* attempt(work, unheard, listen(unheard), () => markFailed(failures.unheard, unheard))
   const reel = yield* nextReel(failures.reels, closed)
-  if (reel !== undefined) return yield* attempt(work, { dir: reel, name: "the reel" }, reelTask(failures.reels, reel, buildReel), () => Effect.void)
+  if (reel !== undefined) return yield* attempt(work, { dir: reel, name: "the reel" }, reelTask(failures.reels, reel, checkedBuild), () => Effect.void)
   const sound = yield* nextReel(failures.sounds, closed)
-  if (sound !== undefined) return yield* attempt(work, { dir: sound, name: "the sound check" }, reelTask(failures.sounds, sound, checkSoundOf(tried)), () => Effect.void)
+  if (sound !== undefined) return yield* attempt(work, { dir: sound, name: "the sound check" }, reelTask(failures.sounds, sound, withCut(checkSoundOf(tried))), () => Effect.void)
   const trial = yield* nextReel(failures.trials, closed)
-  if (trial !== undefined) return yield* attempt(work, { dir: trial, name: "the retouch trial" }, reelTask(failures.trials, trial, (dir, cut, onDone) => runTrial(dir, cut.clips, onDone)), () => Effect.void)
+  if (trial !== undefined) return yield* attempt(work, { dir: trial, name: "the retouch trial" }, reelTask(failures.trials, trial, withCut((dir, cut, onDone) => runTrial(dir, cut.clips, onDone))), () => Effect.void)
   const cleaning = yield* nextReel(failures.cleanings, closed)
-  if (cleaning !== undefined) return yield* attempt(work, { dir: cleaning, name: "the noise cleaning" }, reelTask(failures.cleanings, cleaning, (dir, cut, onDone) => runCleaning(dir, cut.clips, onDone)), () => Effect.void)
+  if (cleaning !== undefined) return yield* attempt(work, { dir: cleaning, name: "the noise cleaning" }, reelTask(failures.cleanings, cleaning, withCut((dir, cut, onDone) => runCleaning(dir, cut.clips, onDone))), () => Effect.void)
   const stale = yield* nextStale(failures.stale, jobs)
   if (stale !== undefined) return yield* attempt(work, stale, refreshPreview(stale), () => markFailed(failures.stale, stale))
   const unseen = yield* nextUnseen(failures.unseen, jobs)
@@ -183,7 +196,8 @@ const stopReel = Effect.fnUntraced(function*(work: Ref.Ref<Work>, reels: Reels, 
 const reelHandlers = (folder: (id: string) => Effect.Effect<string, ApiError>, reels: Reels, work: Ref.Ref<Work>, context: Context.Context<Needs>) => {
   const reelOf = Effect.fnUntraced(function*(dir: string) {
     const job = (yield* Ref.get(reels)).get(dir) ?? { state: "idle" }
-    return yield* readReel(dir, yield* readCut(dir, yield* sourceNames(dir)), job)
+    const { cut, apps, checks } = yield* checkedCut(dir)
+    return yield* readReel(dir, cut, apps, job, checks)
   })
 
   const reel = Effect.fn("Media.reel")(function*(id: string) {
@@ -194,8 +208,9 @@ const reelHandlers = (folder: (id: string) => Effect.Effect<string, ApiError>, r
     const dir = yield* folder(id)
     const job = (yield* Ref.get(reels)).get(dir)
     if (job?.state === "waiting" || job?.state === "running") return yield* reelOf(dir)
-    const { clips } = yield* readCut(dir, yield* sourceNames(dir))
-    if (clips.length === 0) return yield* badRequest("В монтаже нет ни одного блока. Сначала соберите блоки.")
+    const { checks } = yield* checkedCut(dir)
+    const problem = buildProblem(checks)
+    if (problem !== undefined) return yield* badRequest(problem)
     yield* queueWaiting(reels, dir)
     return yield* reelOf(dir)
   }, orBroken, Effect.provideContext(context))
@@ -203,6 +218,21 @@ const reelHandlers = (folder: (id: string) => Effect.Effect<string, ApiError>, r
   const reelFile = Effect.fn("Media.reelFile")(function*(id: string, made: string, version: ReelVersion, app: App | undefined) {
     const target = yield* reelVideoAt(yield* folder(id), made, version, app)
     if (target === undefined) return yield* notFound("Ролик ещё не собран")
+    return target
+  }, orBroken, Effect.provideContext(context))
+
+  const reelDownload = Effect.fn("Media.reelDownload")(function*(id: string, made: string, app: App | undefined) {
+    const file = yield* reelDownloadAt(yield* folder(id), made, app)
+    switch (file.state) {
+      case "missing": return yield* notFound("Ролик ещё не собран")
+      case "closed": return yield* badRequest(DOWNLOAD_CLOSED)
+      case "ready": return file.target
+    }
+  }, orBroken, Effect.provideContext(context))
+
+  const reelFrame = Effect.fn("Media.reelFrame")(function*(id: string, frame: SheetFrame) {
+    const target = yield* reelFrameAt(yield* folder(id), frame)
+    if (target === undefined) return yield* notFound("Такого кадра нет")
     return target
   }, orBroken, Effect.provideContext(context))
 
@@ -218,7 +248,7 @@ const reelHandlers = (folder: (id: string) => Effect.Effect<string, ApiError>, r
     return yield* reelOf(dir)
   }, orBroken, Effect.provideContext(context))
 
-  return { reel, buildReel: queueReel, cancelReel, reelFile, reelPicture }
+  return { reel, buildReel: queueReel, cancelReel, reelFile, reelDownload, reelPicture, reelFrame }
 }
 
 // A cut is checked once: a failed check waits for the next change of the cut, not for the next poll.
@@ -253,7 +283,9 @@ export class Media extends Context.Service<Media, {
   readonly buildReel: (id: string) => Effect.Effect<ReelView, ApiError>
   readonly cancelReel: (id: string) => Effect.Effect<ReelView, ApiError>
   readonly reelFile: (id: string, made: string, version: ReelVersion, app: App | undefined) => Effect.Effect<string, ApiError>
+  readonly reelDownload: (id: string, made: string, app: App | undefined) => Effect.Effect<string, ApiError>
   readonly reelPicture: (id: string, picture: Picture) => Effect.Effect<string, ApiError>
+  readonly reelFrame: (id: string, frame: SheetFrame) => Effect.Effect<string, ApiError>
   readonly sound: (id: string) => Effect.Effect<SoundCheck, ApiError>
   readonly withoutWork: <A, E, R>(dir: string, use: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
 } & TrialHandlers & NoiseHandlers>()("reels-studio/Media") {
@@ -342,7 +374,7 @@ export class Media extends Context.Service<Media, {
 
       const { exchangeEdits, mergeEdits } = yield* makeExchange(projects, context)
 
-      const { reel, buildReel: queueReel, cancelReel, reelFile, reelPicture } = reelHandlers(projects.folder, reels, work, context)
+      const { reel, buildReel: queueReel, cancelReel, reelFile, reelDownload, reelPicture, reelFrame } = reelHandlers(projects.folder, reels, work, context)
 
       const { trial, startTrial, trialFile, setFace } = trialHandlers(projects.folder, trials, context)
 
@@ -350,7 +382,7 @@ export class Media extends Context.Service<Media, {
 
       const { noise, startCleaning, cleanedFile, setNoise } = noiseHandlers(projects.folder, cleanings, context)
 
-      return Media.of({ videos, preview, retry, library, reuse, uploaded, retryUploaded, uploadedPreview, removeUploaded, timeline, exchangeEdits, mergeEdits, reel, buildReel: queueReel, cancelReel, reelFile, reelPicture, sound, trial, startTrial, trialFile, setFace, noise, startCleaning, cleanedFile, setNoise, withoutWork })
+      return Media.of({ videos, preview, retry, library, reuse, uploaded, retryUploaded, uploadedPreview, removeUploaded, timeline, exchangeEdits, mergeEdits, reel, buildReel: queueReel, cancelReel, reelFile, reelDownload, reelPicture, reelFrame, sound, trial, startTrial, trialFile, setFace, noise, startCleaning, cleanedFile, setNoise, withoutWork })
     })
   )
 }

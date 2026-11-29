@@ -147,12 +147,58 @@ A line beside the player names the length, file size and build time.
 With one app, «Скачать» downloads its file.
 With several apps, a tab selects the app and the download names it, such as «Скачать для Instagram».
 «Скачать все» downloads every app's file.
+Each download needs the checks in [Download checks](#download-checks) to pass.
 The iPhone hint says to open the downloaded file and choose «Сохранить видео».
 The reel then appears in «Фото», where the chosen app finds it.
 After a change of the reel, the step reads «Ролики устарели» and keeps showing the earlier file.
 «Собрать заново» builds it again.
 A server restart forgets a build in progress, and the person presses the button again.
 
+## Download checks
+
+On «Ролики», download requires the text, question, and length checks on the built files to pass.
+A build checks each chosen app's text margins, the open questions in «Монтаж», and the frame-aligned cut.
+If one fails before the build, the server rejects the request with HTTP 400 and the same reason the page shows.
+«Исправить» opens «Монтаж» at the part when the check names one.
+The text check uses the same layout as the build.
+It names the app whose margins a text leaves and reuses the result until the app or the inputs to the draw change.
+The worker reads the app choice and the cut together when the build starts.
+
+The studio trims the levelled audio to the picture and measures each finished MP4's container duration before it publishes.
+For a retained file with saved text and question checks but no saved file duration, the studio reads the MP4 and keeps a good reading in memory until the file changes.
+After a failed reading it reads the MP4 again on the first check at least 10 seconds later.
+The length row names the apps whose exports exceed their limits.
+Edits after a build affect «Собрать заново», not the previous files' checks.
+If the studio cannot verify the built files, they stay playable and «Ролики» says «Для скачивания соберите ролик заново.».
+
+The studio keeps its own sound levelling and shows the measured loudness on «Ролики».
+It does not mark loudness as passed or block downloads without a verified requirement for the chosen app.
+
+### Manual upload limits
+
+These limits apply when a person uploads a finished file.
+The studio does not use limits for API publishing, ads, recording in an app, or adding music.
+The limits include the stated end time.
+
+| App | Limit | Source and scope |
+| --- | --- | --- |
+| Instagram Reels | 20:00 | [Record a reel on Instagram](https://help.instagram.com/225190788256708/?locale=en_US) covers files from a device and the Reels editor. Reels over 3:00 are not recommended to new audiences, but that does not stop upload. |
+| TikTok | 60:00 | [Camera tools](https://www.tiktok.com/support/faq_detail?id=7581821547946580492) gives 60:00 for uploads and 10:00 for recordings. |
+| YouTube Shorts | 3:00 | [Understand three-minute YouTube Shorts](https://support.google.com/youtube/answer/15424877?hl=en) covers the YouTube app and YouTube Studio. A longer file does not qualify as Shorts. |
+
+The studio has not verified a numeric loudness requirement for these manual uploads.
+YouTube's [encoding guide](https://support.google.com/youtube/answer/1722171?hl=en) lists audio bitrates, not a loudness limit.
+Its [volume help](https://support.google.com/youtube/answer/14106294?hl=en) describes playback.
+Neither supplies an upload rule.
+
+## Export frames and face check
+
+After a build, each app's tab shows up to nine frames of that app's file under that app's player mask.
+The middles of up to nine stretches where that app's buttons cover the face come first, and up to six evenly spaced frames fill the rest.
+It warns with the times when that app's buttons cover the face, measured on that app's built 1080 by 1920 file.
+The sheet tells apart a face measurement that failed, a measured file with no face, a face the buttons leave clear and a face they cover, and none of them blocks the download.
+A sheet stored before the studio told these apart reads as a failed check when it holds no measurement, and as unknown when it held an empty one, since an empty one came from either no face or a clear face.
+A sheet from a build that did not record its app is not shown.
 ## The skin and eye trial
 
 The part «Лицо» of the step «Оформление» holds the edits to how the speaker looks.
@@ -418,8 +464,9 @@ Each video folder holds these next to `plan.json`:
 | `timeline.json` | The order of the blocks, the deleted blocks, the chosen takes, the removed pauses, the returned pauses, the subtitle corrections and the answers to the places to check, to the inserts, to the texts and to the zooms |
 | `reel/reel-<stamp>-<app>.mp4` | The published reel video of one app, `instagram`, `youtube` or `tiktok`, named by its build time |
 | `reel/reel-<stamp>-join-<n>-before.jpg`, `reel/reel-<stamp>-join-<n>-after.jpg` | The join of a pair of videos before and after the colour gain |
+| `reel/reel-<stamp>-frame-<app>-<n>.jpg` | A frame of the app's built file for the sheet under the mask of that app's player |
 | `reel/before-<stamp>.mp4` | The joined reel before levelling, named by its build time |
-| `reel/reel.json` | The build time, the video file it published for each app, the parts with their pushes, the crop window of each video, the inserts, a hash of the subtitles, key thoughts, subtitle look, title place and name plate as the person answered them, the face and noise settings, the skin colour and gain of each video, and the measured loudness it holds, so the step «Ролики» can tell whether the cut changed since |
+| `reel/reel.json` | The build time, the video file it published for each app, the parts with their pushes, the crop window of each video, the inserts, a hash of the subtitles, key thoughts, subtitle look, title place and name plate as the person answered them, the face and noise settings, the skin colour and gain of each video, `sheets` with, for each app, the times of its sheet frames and its face result: failed, no face, unknown from an older build, or seen with the stretches where its buttons cover the face, `buildChecks` with the text and question checks for the chosen apps, the measured container duration on each file entry, and the sound levelling measurements |
 | `reel/sound.json` | The parts of the last checked cut with the heard clip inserts, its measured loudness before and after levelling, and the gain of each part over its source time, which the montage plays |
 | `reel/sound-work/` | The sound of each clip and the levelled sound while a check runs, removed when it ends |
 | `posts.json` | The caption and hashtags the person wrote for each app on «Ролики», so choosing an app again brings its text back |

@@ -7,7 +7,7 @@ import { h } from "../dom.ts"
 import { formatLength } from "../format.ts"
 import { canReplace, doneOf as insertDone, KEEP, KEEP_CLIP, pictureChooser, REMOVE, REPLACE, SOUND, visualName } from "../timeline-inserts.ts"
 import { alignNote, COVER, doneOf as joinDone, offered, type PlaceActions, trimNote } from "../timeline-places.ts"
-import { joinKey, wordKey, type Numbered, type WordPlace } from "./montage-model.ts"
+import { joinKey, wordKey, type Numbered, type WordPlace } from "../../shared/montage-cut.ts"
 import { articleWarnings, sourceKind, sourceLines, sourceOf } from "./page-source.ts"
 import { button, card, choice } from "./ui.ts"
 
