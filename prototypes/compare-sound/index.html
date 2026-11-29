@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Громкость ролика · Прототип</title>
+<style>
+  * { box-sizing: border-box; }
+  body { background: #f7f6f3; color: #282621; font: 1rem/1.5 system-ui, sans-serif; margin: 0; }
+  main { max-width: 34rem; padding: 2rem 1rem; margin: auto; }
+  header { color: #59564e; }
+  h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+  section { padding: 1.25rem; background: white; border: 1px solid #dbd8d0; border-radius: .75rem; }
+  h2 { margin: 0; font-size: 1.2rem; }
+  figure { margin: 1rem 0 0; }
+  figcaption { font-weight: 600; margin-bottom: .4rem; }
+  audio { display: block; width: 100%; }
+</style>
+<main>
+  <header>Прототип · Шаг 5. Ролики</header>
+  <h1>Проверка ролика</h1>
+  <p>Громкость ровная</p>
+  <section>
+    <h2>Послушать до и после</h2>
+    <p>В записи одна фраза звучит дважды: сначала тихо, потом громче. Сравните её с выровненной версией.</p>
+    <figure>
+      <figcaption id="before">До обработки</figcaption>
+      <audio controls aria-labelledby="before" src="before.wav"></audio>
+    </figure>
+    <figure>
+      <figcaption id="after">После обработки</figcaption>
+      <audio controls aria-labelledby="after" src="after.wav"></audio>
+    </figure>
+  </section>
+</main>
+<script>
+  const players = document.querySelectorAll('audio');
+  for (const player of players) {
+    player.addEventListener('play', () => {
+      for (const other of players) {
+        if (player !== other) other.pause();
+      }
+    });
+  }
+</script>
+</html>
