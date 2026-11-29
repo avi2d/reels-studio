@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лицо и цвет · Прототип</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f1f2f6; color: #14161c; font: 16px/1.5 system-ui, sans-serif }
+  main { max-width: 780px; margin: auto; padding: clamp(16px, 5vw, 48px) 16px }
+  h1, h2, p { margin: 0 }
+  h1 { font-size: clamp(28px, 5vw, 40px); letter-spacing: -.03em }
+  h2 { font-size: 22px }
+  header p, footer { color: #525968 }
+  section { margin: 18px 0; padding: clamp(16px, 3vw, 28px); background: white; border-radius: 10px }
+  summary { cursor: pointer; color: #2447d6; font-weight: 600; padding: 12px 0; min-height: 44px }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+  figure { margin: 0 }
+  figcaption { font-weight: 600; padding-bottom: 6px }
+  img { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px }
+  .face { max-width: 470px }
+  .join { display: flex; gap: 2px }
+  .join img { width: calc(50% - 1px) }
+  .cool { filter: sepia(.3) hue-rotate(158deg) saturate(.8) brightness(.86) }
+  footer { font-size: 14px }
+</style>
+<main>
+  <header><p>Прототип · Шаг 4</p><h1>Оформление</h1><p>Примеры на одном снимке. Настройки ролика не меняются.</p></header>
+  <section>
+    <h2>Лицо</h2>
+    <p>Сравните кожу на щеках до и после смягчения.</p>
+    <details open>
+      <summary>Сравнить лицо</summary>
+      <div class="pair face">
+        <figure><figcaption>До · Как есть</figcaption><img src="face.webp" alt="Крупный план лица с видимой текстурой кожи"></figure>
+        <figure><figcaption>После · Мягче</figcaption><img src="soft.webp" alt="Та же улыбка и резкие контуры глаз, кожа на щеках мягче"></figure>
+      </div>
+    </details>
+  </section>
+  <section>
+    <h2>Один цвет у всех записей</h2>
+    <p>На стыке крупный план выглядит холоднее общего. После выравнивания оттенок кожи совпадает.</p>
+    <details open>
+      <summary>Сравнить цвет</summary>
+      <div class="pair">
+        <figure><figcaption>До</figcaption><div class="join"><img src="reference.webp" alt="Общий план в тёплых тонах"><img class="cool" src="join.webp" alt="Следующий план с холодным оттенком"></div></figure>
+        <figure><figcaption>После</figcaption><div class="join"><img src="reference.webp" alt="Общий план без изменений"><img src="join.webp" alt="Следующий план в тех же тёплых тонах"></div></figure>
+      </div>
+    </details>
+  </section>
+  <footer>Снимок Айлин Коллинз: NASA. Для сравнения использованы фрагменты снимка.</footer>
+</main>
+</html>
