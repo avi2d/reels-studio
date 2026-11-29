@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Звук · Reels studio</title>
+<link rel="stylesheet" href="sound.css">
+<header><strong>Reels studio</strong><span>Прототип</span></header>
+<main>
+<h1>Звук</h1>
+<p>Добавьте звук к речи и послушайте фрагмент. Проба не меняет ролик.</p>
+<section aria-labelledby="layers">
+<h2 id="layers">Дорожки</h2>
+<label><span><b>Музыка под речью</b><small>Тихая мелодия · весь фрагмент</small></span>
+<input type="checkbox" id="music"></label>
+<label><span><b>Звуковой эффект</b><small>Звон · на отметке 0:03</small></span>
+<input type="checkbox" id="chime"></label>
+</section>
+<section class="preview" aria-labelledby="preview">
+<p class="eyebrow">Прослушивание · 0:06</p>
+<h2 id="preview" aria-live="polite">Только речь</h2>
+<audio controls preload="auto" src="voice.mp3" aria-label="Прослушать фрагмент"></audio>
+<p id="error" role="alert" hidden>Не удалось открыть звук. Обновите страницу и попробуйте снова.</p>
+</section>
+</main>
+<script type="module">
+const music = document.querySelector('#music');
+const chime = document.querySelector('#chime');
+const player = document.querySelector('audio');
+const error = document.querySelector('#error');
+const mixes = {
+  voice: 'Только речь',
+  music: 'Речь и музыка',
+  chime: 'Речь и звон',
+  both: 'Речь, музыка и звон'
+};
+let resume = null;
+function selectMix() {
+  const mix = music.checked ? (chime.checked ? 'both' : 'music') : (chime.checked ? 'chime' : 'voice');
+  error.hidden = true;
+  resume ??= { time: player.currentTime, playing: !player.paused };
+  player.src = mix + '.mp3';
+  document.querySelector('#preview').textContent = mixes[mix];
+}
+player.addEventListener('loadedmetadata', () => {
+  if (!resume) return;
+  player.currentTime = resume.time;
+  if (resume.playing) player.play();
+  resume = null;
+});
+player.addEventListener('error', () => { error.hidden = false; });
+for (const layer of [music, chime]) layer.addEventListener('change', selectMix);
+window.addEventListener('pageshow', selectMix);
+</script>
+</html>
