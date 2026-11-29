@@ -6,7 +6,6 @@
 <link rel="stylesheet" href="sound.css">
 <header><strong>Reels studio</strong><span>Прототип</span></header>
 <main>
-<p class="eyebrow">Шаг 4 · Монтаж</p>
 <h1>Звук</h1>
 <p>Добавьте звук к речи и послушайте фрагмент. Проба не меняет ролик.</p>
 <section aria-labelledby="layers">
@@ -34,12 +33,20 @@ const mixes = {
   chime: 'Речь и звон',
   both: 'Речь, музыка и звон'
 };
+let resume = null;
 function selectMix() {
   const mix = music.checked ? (chime.checked ? 'both' : 'music') : (chime.checked ? 'chime' : 'voice');
   error.hidden = true;
+  resume ??= { time: player.currentTime, playing: !player.paused };
   player.src = mix + '.mp3';
   document.querySelector('#preview').textContent = mixes[mix];
 }
+player.addEventListener('loadedmetadata', () => {
+  if (!resume) return;
+  player.currentTime = resume.time;
+  if (resume.playing) player.play();
+  resume = null;
+});
 player.addEventListener('error', () => { error.hidden = false; });
 for (const layer of [music, chime]) layer.addEventListener('change', selectMix);
 window.addEventListener('pageshow', selectMix);
