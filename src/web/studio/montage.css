@@ -16,9 +16,10 @@
 .quote { color: var(--muted); padding-left: 12px; border-left: 3px solid var(--line); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.toast { position: fixed; z-index: 30; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 6px 8px 6px 16px; border-radius: 12px; background: var(--ink); color: var(--surface); font-size: 14px; box-shadow: 0 8px 24px rgb(20 22 28 / 0.3); }
+.toast { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; margin-bottom: 12px; padding: 6px 8px 6px 16px; border-radius: 12px; background: var(--ink); color: var(--surface); font-size: 14px; }
 .toast:empty { display: none; }
-.toast .btn { color: #a9bcff; }
+.toast > span { min-width: 0; overflow-wrap: anywhere; }
+.toast .btn { flex: none; color: #a9bcff; }
 
 .montage { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .montage-viewer { position: sticky; top: var(--top); z-index: 5; display: grid; grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 6px 14px; margin: 0 -16px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
