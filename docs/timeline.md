@@ -192,6 +192,7 @@ It warns with the times when that app's buttons cover the face, measured on that
 The sheet tells apart a face measurement that failed, a measured file with no face, a face the buttons leave clear and a face they cover, and none of them blocks the download.
 A sheet stored before the studio told these apart reads as a failed check when it holds no measurement, and as unknown when it held an empty one, since an empty one came from either no face or a clear face.
 A sheet from a build that did not record its app is not shown.
+
 ## Sound on the old page
 
 The old page shows the measured loudness of the built file and a Studio sound verdict.
