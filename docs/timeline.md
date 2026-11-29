@@ -120,9 +120,9 @@ After each change of the cut, the studio checks the sound of the cut on the home
 It cuts the sound of each clip from the original video, cleans it with the chosen «Шум», and levels it with the same gain curve and limiter as the build.
 When the sound of a clip insert is on, the check mixes it under the voice as the build does.
 The check waits while another heavy job runs, and a failed check waits for the next change of the cut.
-Under the player of «Монтаж», a line names the verdict of that check in the words of the step «Ролики».
+Under the player of «Монтаж», a line reads «Звук хороший», «Звук можно публиковать, но есть замечания» or «Звук плохой».
 So the owner knows the sound before the build and the download.
-The line opens to the same notes on jumps, average loudness and peaks.
+The line opens to notes on jumps, average loudness and peaks.
 While the check runs, the line says so with its share done.
 The montage plays each clip with the gain the build gives that moment, through a limiter at −2.5 dBFS.
 So a quiet part sounds as loud as it does in the built file.
@@ -142,13 +142,15 @@ The step «Оформление» says that the studio brings the skin colour of
 
 ## The built file
 
-The step «Ролики» plays the built file and offers «Скачать».
-One line under the file names the measured loudness after and before the levelling with a plain verdict word.
-«Послушать до и после» switches the player between «До», the file before the levelling, and «После».
-A reel built before the levelling keeps playing.
-The step asks for a rebuild to level its sound.
-On an iPhone, open the downloaded file and choose «Сохранить видео», and Instagram finds the reel in «Фото».
-After a change of the reel, the step reads «Ролики устарели» and keeps showing the earlier file, and «Собрать заново» builds it again.
+The step «Ролики» plays the built file.
+A line beside the player names the length, file size and build time.
+With one app, «Скачать» downloads its file.
+With several apps, a tab selects the app and the download names it, such as «Скачать для Instagram».
+«Скачать все» downloads every app's file.
+The iPhone hint says to open the downloaded file and choose «Сохранить видео».
+The reel then appears in «Фото», where the chosen app finds it.
+After a change of the reel, the step reads «Ролики устарели» and keeps showing the earlier file.
+«Собрать заново» builds it again.
 A server restart forgets a build in progress, and the person presses the button again.
 
 ## The skin and eye trial

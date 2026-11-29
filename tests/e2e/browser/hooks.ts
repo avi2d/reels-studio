@@ -428,6 +428,73 @@ const streamingChat: ProductCheck = {
   }
 }
 
+const montageUndoDoesNotCoverNext: ProductCheck = {
+  name: "at 402 by 714 the removed-part notice leaves the next step tappable and undo restores the part instead of covering navigation or losing the edit",
+  run: async (page) => {
+    const browser = page.context().browser()
+    assert(browser !== null, "The browser checks must run in a browser that opens new contexts")
+    const viewport = { width: 402, height: 714 }
+    const context = await browser.newContext({ viewport, hasTouch: true })
+    const tab = await context.newPage()
+    tab.setDefaultTimeout(timeout)
+    const title = "Проверка отмены на телефоне"
+    let takes: ReadonlyArray<string> = []
+    let id: string | undefined
+    try {
+      takes = await uploadOnStudioPage(tab)
+      id = await addChosen(tab, title, takes.slice(0, 1))
+      await approvePlan(tab, id)
+      await tab.getByRole("link", { name: "Шаг 3: Монтаж", exact: true }).tap()
+      await montageHeading(tab).waitFor()
+      const part = tab.getByRole("heading", { name: "Начало", exact: true, level: 2 })
+      await part.waitFor()
+      await tab.getByText("Часть 1 из 2", { exact: true }).waitFor()
+      const notice = tab.getByRole("status").filter({ hasText: "Часть «Начало» убрана." })
+      const undo = notice.getByRole("button", { name: "Отменить", exact: true })
+      const next = tab.locator(".next").getByRole("link", { name: "Дальше: оформление", exact: true })
+      const removePart = async (): Promise<void> => {
+        await tab.locator(".detail__head").getByRole("button", { name: "Ещё", exact: true }).tap()
+        await tab.getByRole("menuitem", { name: "Убрать часть", exact: true }).tap()
+        await notice.waitFor()
+        await tab.getByText("Часть 1 из 1", { exact: true }).waitFor()
+        await next.evaluate((link) => { link.scrollIntoView({ block: "nearest" }) })
+        const [noticeBox, nextBox] = await Promise.all([notice.boundingBox(), next.boundingBox()])
+        assert(noticeBox !== null && nextBox !== null, "The removal notice and next-step link must both have bounds")
+        assert(noticeBox.x + noticeBox.width <= nextBox.x || nextBox.x + nextBox.width <= noticeBox.x ||
+          noticeBox.y + noticeBox.height <= nextBox.y || nextBox.y + nextBox.height <= noticeBox.y,
+        "The removal notice must not cover the next-step link")
+        for (const box of [noticeBox, nextBox]) {
+          assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height,
+            `The notice and next-step link must remain in view together: ${JSON.stringify({ noticeBox, nextBox })}`)
+        }
+      }
+      await removePart()
+      await undo.tap()
+      await tab.getByText("Часть 2 из 2", { exact: true }).waitFor()
+      await notice.waitFor({ state: "hidden" })
+      await tab.getByRole("navigation", { name: "Части", exact: true }).getByRole("button", { name: "1", exact: true }).tap()
+      await part.waitFor()
+      await tab.getByText("Часть 1 из 2", { exact: true }).waitFor()
+      await removePart()
+      await undo.waitFor()
+      await next.tap()
+      await tab.waitForURL(address(stepPath(id, "look")), { timeout })
+      await tab.getByRole("heading", { name: "Оформление", exact: true, level: 1 }).waitFor()
+    } finally {
+      try {
+        if (id !== undefined) {
+          const removed = await tab.request.delete(address(`/api/projects/${id}`))
+          assert(removed.ok(), `The studio refused to delete the phone-check reel: ${removed.status()}`)
+        }
+        await removeUploads(takes)
+      } finally {
+        await context.close()
+      }
+    }
+    return { targets: ["removal notice and next-step link do not overlap at 402 by 714", "touching undo restores the part", "touching the next step works while the notice is visible"], found: [] }
+  }
+}
+
 const WINDOWS = [[1440, 900], [390, 844], [320, 640]] as const
 
 const pageWidths: ProductCheck = {
@@ -576,4 +643,4 @@ const reelsStep: ProductCheck = {
   }
 }
 
-export const checks = [createListDelete, recordsStep, finishedUploadStays, repickedUploads, addedRowsStayBusy, streamingChat, pageWidths, renamePersists, savedLinks, builtStatus, reelsStep] satisfies readonly ProductCheck[]
+export const checks = [createListDelete, recordsStep, finishedUploadStays, repickedUploads, addedRowsStayBusy, streamingChat, montageUndoDoesNotCoverNext, pageWidths, renamePersists, savedLinks, builtStatus, reelsStep] satisfies readonly ProductCheck[]
