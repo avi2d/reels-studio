@@ -66,6 +66,6 @@ The studio keeps its code, skills and per-video folders in these places.
 | `brands/` | One folder per style profile with its colours, fonts and templates, and the font files under `fonts/` |
 | `prompts/studio.md` | The system prompt of the chat model |
 | `projects/` | One folder per video with the originals, the files attached in the chat or to the task, the chat, the transcripts and the plan, and `.library` with the shared list of uploaded videos and the pinned rules in `rules.json`, kept out of git |
-| `prototypes/` | One folder per throwaway page that shows a design choice on sample frames, opened as a file and not served by the studio. `compare-face-colour/` compares the face softening and the colour match at a cut |
+| `prototypes/` | One folder per throwaway page that shows a design choice, opened as a file and not served by the studio. `compare-face-colour/` compares the face softening and the colour match at a cut on sample frames, and `compare-sound/` plays a recorded phrase before and after the loudness is leveled |
 | `tests/unit/` | The unit tests |
 | `tests/e2e/browser/` | The browser scenarios and their GitHub Actions runner |
