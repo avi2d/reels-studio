@@ -28,7 +28,7 @@ const paintLook = (node: HTMLElement, look: WordLook): void => {
 }
 
 const styleCards = (choose: (change: Partial<SubtitleLook>) => void) => STYLES.map(([style, name]) => {
-  const demo = h("span", { class: "look-card__demo" }, h("span", { class: "look-card__word" }, SAMPLE))
+  const demo = h("span", { class: "look-card__demo", "aria-hidden": "true" }, h("span", { class: "look-card__word" }, SAMPLE))
   const card = h("button", { class: "look-card", type: "button", role: "radio", "aria-checked": "false", click: () => { choose({ style }) } },
     demo, h("span", { class: "look-card__name" }, name))
   return { style, card, demo }
