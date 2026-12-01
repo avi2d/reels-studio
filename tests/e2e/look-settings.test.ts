@@ -126,6 +126,16 @@ test("a trim of the same recording does not reload its cleaned preview, but a ma
   }
 }, 15_000)
 
+test("a subtitle style radio is named only by its label, never by the sample word", async () => {
+  await withPage(initial, async (route) => route.fulfill({ json: initial }), async (page) => {
+    for (const label of ["Ваш стиль", "Жёлтая плашка", "Как в примере"]) {
+      await page.getByRole("radio", { name: label, exact: true }).waitFor()
+    }
+    expect(await page.getByRole("radio", { name: /неправда/iu }).count()).toBe(0)
+    expect(await page.getByText("неправда", { exact: true }).count()).toBe(3)
+  })
+}, 15_000)
+
 const heardAt = (db: number, fresh: boolean): SoundCheck => ({
   job: fresh ? { state: "idle" } : { state: "running", done: 0.5 },
   heard: {
